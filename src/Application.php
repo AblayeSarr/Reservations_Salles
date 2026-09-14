@@ -77,6 +77,10 @@ class Application
             } catch (\Throwable $exception) {
                 http_response_code(500);
 
+                error_log(
+                    $exception->getMessage() . "\n" . $exception->getTraceAsString()
+                );
+
                 $title = '500 — Erreur interne';
                 $message = 'Une erreur interne est survenue. Veuillez réessayer plus tard.';
 

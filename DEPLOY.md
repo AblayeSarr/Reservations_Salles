@@ -1,36 +1,98 @@
-# Déploiement de ReservationSalles (PaaS)
+# Déploiement de ReservationSalles
 
-Dépôt GitHub de déploiement : `https://github.com/AblayeSarr/Reservations_Salles.git`
+Dépôt GitHub : `https://github.com/AblayeSarr/Reservations_Salles.git`
 
 ## Déploiement sans fichier `.env`
 
-Aucun fichier `.env` n’est nécessaire : `.env` est exclu du dépôt et de l’image Docker,
-et `config/env.php` lit directement les variables d’environnement (`safeLoad()`).
-Toutes les valeurs sont fournies par la plateforme (Render / Fly.io / Railway) ou par
-les variables du shell pour Docker Compose :
+Aucun fichier `.env` n’est nécessaire ni commité. `config/env.php` lit, dans cet ordre :
+1. les variables d’environnement du serveur / de la plateforme (`getenv()`, `$_ENV`),
+2. à défaut, `config/secrets.php` (modèle `config/secrets.php.example`, ignoré par Git).
+
+> **Gratuit et sans expiration** : Render, Fly.io et Railway ne proposent pas de
+> MySQL gratuit à vie (base payante ou crédits limités). Pour un hébergement
+> **0 € / mois sans date d’expiration ni mise en veille**, utiliser **AlwaysData**
+> (offre Free : 1 Go SSD, PHP 8.3+, MariaDB/MySQL, SSH, sans publicité).
+
+---
+
+## Option A — Gratuit à vie : AlwaysData (recommandé)
+
+### 1. Compte et base de données
+
+1. Créer un compte sur https://www.alwaysdata.com/en/register/?p=2012 (offre **Free**, 0 €/mois, « available for life »).
+2. Dans l’interface d’administration : **Environment > PHP** → choisir **PHP 8.3** ou supérieur.
+3. **Databases > MariaDB/MySQL > Add** → créer une base, puis noter :
+   - `DB_HOST` : `mysql-<votrecompte>.alwaysdata.net`
+   - `DB_DATABASE` : `<votrecompte>_<nomdelabase>`
+   - `DB_USERNAME` : `<votrecompte>`
+   - `DB_PASSWORD` : le mot de passe défini pour l’utilisateur MySQL
+
+### 2. Mettre le code en ligne (sans déploiement local)
+
+Depuis votre PC, après avoir poussé le code sur GitHub (`git push -u origin main`) :
 
 ```bash
-# Docker local sans .env (valeurs par défaut, surchargeables)
-APP_PORT=8100 docker compose up -d --build
-
-# Ou avec vos propres secrets, toujours sans .env
-DB_DATABASE=reservation_salles DB_USERNAME=reservebd DB_PASSWORD=mon-secret \
-DB_ROOT_PASSWORD=mon-root APP_PORT=8100 docker compose up -d --build
+ssh <votrecompte>@ssh-<votrecompte>.alwaysdata.net
+cd ~
+git clone https://github.com/AblayeSarr/Reservations_Salles.git reservation-salles
+cd reservation-salles
 ```
 
-Sur PaaS, renseigner uniquement les variables du tableau ci-dessous dans l’interface
-de la plateforme (ou via `fly secrets set` / `railway variables set`) ; `render.yaml`,
-`fly.toml` et `railway.json` fournissent déjà le reste.
+Installer les dépendances (une seule fois) : si `composer` est disponible dans le compte,
+`composer install --no-dev --optimize-autoloader` ; sinon, depuis votre PC :
+
+```bash
+scp -r ~/ReservationSalles/vendor <votrecompte>@ssh-<votrecompte>.alwaysdata.net:~/reservation-salles/
+```
+
+### 3. Configurer la base (sans `.env`)
+
+Deux façons, au choix :
+- **Variables d’environnement** dans l’administration AlwaysData (**Environment > Variables**) :
+  `APP_ENV=production`, `APP_DEBUG=false`, `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`.
+- **Ou** créer `config/secrets.php` dans le dossier du site (copier `config/secrets.php.example` et remplir les 4 valeurs `DB_*`). Ce fichier est ignoré par Git et n’est jamais publié.
+
+### 4. Site web et réécriture d’URL
+
+**Web > Sites > Add** :
+- Type : **PHP**
+- Adresse : `<votrecompte>.alwaysdata.net` (ou un sous-domaine / domaine propre)
+- **Racine du site** : `/home/<votrecompte>/reservation-salles/public`
+
+Le fichier `public/.htaccess` fourni renvoie automatiquement `/catalogue`, `/salles/4`, etc. vers `index.php`.
+
+### 5. Migrations, seed et compte administrateur
+
+Toujours en SSH :
+
+```bash
+cd ~/reservation-salles
+php database/migrate.php
+php database/seed.php
+php database/creer_utilisateur.php "Ablaye Sarr" sarrablaye295@gmail.com administrateur
+```
+
+Le mot de passe (8 caractères minimum) est demandé en entrée.
+
+### 6. URL de déploiement
+
+`https://<votrecompte>.alwaysdata.net` (ou votre domaine) :
+- `/health` → `{"status":"ok"}`
+- `/catalogue`, `/connexion`, `/admin`
+
+Les photos téléversées sont enregistrées dans `public/assets/salles/` (persistant, inclus dans le quota 1 Go ; pour plus de place, utiliser des URLs d’images dans la galerie).
+
+---
+
+## Option B — PaaS conteneurisé (Render / Fly.io / Railway)
 
 L’application est une image Docker PHP 8.3 autonome : point d’entrée `public/index.php`,
 serveur HTTP sur `$PORT` (8000 par défaut), vérification de santé `GET /health`,
 migrations et seed **idempotents** exécutés automatiquement au démarrage.
+Ces plateformes nécessitent une base MySQL payante ou des crédits limités : elles ne
+conviennent pas à un hébergement gratuit sans expiration.
 
-> Le serveur HTTP intégré de PHP suffit pour un déploiement PaaS de taille modérée
-> (une instance). Pour un trafic élevé, remplacer le `CMD` par PHP-FPM + Nginx/Apache
-> avec `DocumentRoot` sur `public/` et réécriture vers `public/index.php`.
-
-## 1. Pré-requis
+### 1. Pré-requis
 
 - Une base **MySQL 8** managée (Render MySQL, Railway MySQL, Aiven, etc.) avec :
   - une base de données dédiée (`utf8mb4`),
@@ -112,12 +174,7 @@ Le mot de passe (8 caractères minimum) est demandé en entrée. Sans le dernier
 - Création d’une salle avec galerie photos (3 à 7 images) → les fichiers téléversés persistent dans le volume monté
 - En HTTPS, les cookies de session sont marqués `Secure` (détection de `X-Forwarded-Proto`)
 
-## 6. Développement / test local avec le même conteneur
+## 6. Vérification de la configuration sans `.env`
 
-```bash
-# Aucun .env : les variables sont passées au lancement (ou laissées à leurs défauts)
-APP_PORT=8100 docker compose up -d --build
-docker compose exec app php database/creer_utilisateur.php "Administrateur" admin@universite.sn administrateur
-```
-
-L’application est alors disponible sur `http://localhost:8000` et phpMyAdmin sur `http://localhost:8081`.
+`config/env.php` lit les variables d’environnement en priorité, puis `config/secrets.php`
+si présent. Aucun fichier `.env` n’est requis dans le dépôt ni sur le serveur.

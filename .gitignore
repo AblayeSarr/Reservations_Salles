@@ -2,5 +2,6 @@
 .env
 .env.*
 !.env.example
+config/secrets.php
 .phpunit.result.cache
 .phpunit.cache/

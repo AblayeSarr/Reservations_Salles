@@ -352,8 +352,8 @@ docker compose exec app php database/seed.php
 docker compose exec app php database/creer_utilisateur.php "Nom" email administrateur
 ```
 
-Pour un déploiement sur Render, Fly.io ou Railway (variables d'environnement,
-volume pour les photos téléversées, healthcheck `/health`), voir [DEPLOY.md](DEPLOY.md).
+Pour un déploiement **gratuit sans expiration** (AlwaysData, PHP + MySQL, sans `.env`)
+ou sur Render / Fly.io / Railway, voir [DEPLOY.md](DEPLOY.md).
 
 ---
 

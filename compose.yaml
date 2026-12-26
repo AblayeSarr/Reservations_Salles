@@ -1,3 +1,5 @@
+# Aucun fichier .env n'est requis : toutes les valeurs ont des défauts et
+# peuvent être surchargées par les variables d'environnement du shell / PaaS.
 services:
 
   app:
@@ -7,12 +9,18 @@ services:
     container_name: reservation-salles-app
     ports:
       - "${APP_PORT:-8000}:8000"
-    env_file:
-      - .env
     environment:
       PORT: 8000
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      RESPONSE_FORMAT: html
+      DB_DRIVER: mysql
       DB_HOST: db
       DB_PORT: 3306
+      DB_DATABASE: ${DB_DATABASE:-reservation_salles}
+      DB_USERNAME: ${DB_USERNAME:-reservebd}
+      DB_PASSWORD: ${DB_PASSWORD:-config295}
+      DB_SSL_CA: ${DB_SSL_CA:-}
     depends_on:
       db:
         condition: service_healthy
@@ -21,14 +29,14 @@ services:
     image: mysql:8.0
     container_name: reservation-salles-db
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE}
-      MYSQL_USER: ${DB_USERNAME}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE:-reservation_salles}
+      MYSQL_USER: ${DB_USERNAME:-reservebd}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-config295}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_ROOT_PASSWORD:-root}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -40,11 +48,11 @@ services:
     environment:
       PMA_HOST: db
       PMA_PORT: 3306
-      PMA_USER: ${DB_USERNAME}
-      PMA_PASSWORD: ${DB_PASSWORD}
+      PMA_USER: ${DB_USERNAME:-reservebd}
+      PMA_PASSWORD: ${DB_PASSWORD:-config295}
       UPLOAD_LIMIT: 300M
     ports:
-      - "8081:80"
+      - "${PMA_PORT:-8081}:80"
     depends_on:
       db:
         condition: service_healthy

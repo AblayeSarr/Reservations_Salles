@@ -1,5 +1,27 @@
 # Déploiement de ReservationSalles (PaaS)
 
+Dépôt GitHub de déploiement : `https://github.com/AblayeSarr/Reservations_Salles.git`
+
+## Déploiement sans fichier `.env`
+
+Aucun fichier `.env` n’est nécessaire : `.env` est exclu du dépôt et de l’image Docker,
+et `config/env.php` lit directement les variables d’environnement (`safeLoad()`).
+Toutes les valeurs sont fournies par la plateforme (Render / Fly.io / Railway) ou par
+les variables du shell pour Docker Compose :
+
+```bash
+# Docker local sans .env (valeurs par défaut, surchargeables)
+APP_PORT=8100 docker compose up -d --build
+
+# Ou avec vos propres secrets, toujours sans .env
+DB_DATABASE=reservation_salles DB_USERNAME=reservebd DB_PASSWORD=mon-secret \
+DB_ROOT_PASSWORD=mon-root APP_PORT=8100 docker compose up -d --build
+```
+
+Sur PaaS, renseigner uniquement les variables du tableau ci-dessous dans l’interface
+de la plateforme (ou via `fly secrets set` / `railway variables set`) ; `render.yaml`,
+`fly.toml` et `railway.json` fournissent déjà le reste.
+
 L’application est une image Docker PHP 8.3 autonome : point d’entrée `public/index.php`,
 serveur HTTP sur `$PORT` (8000 par défaut), vérification de santé `GET /health`,
 migrations et seed **idempotents** exécutés automatiquement au démarrage.
@@ -93,8 +115,8 @@ Le mot de passe (8 caractères minimum) est demandé en entrée. Sans le dernier
 ## 6. Développement / test local avec le même conteneur
 
 ```bash
-cp .env.example .env   # adapter DB_USERNAME / DB_PASSWORD / DB_ROOT_PASSWORD
-docker compose up -d --build
+# Aucun .env : les variables sont passées au lancement (ou laissées à leurs défauts)
+APP_PORT=8100 docker compose up -d --build
 docker compose exec app php database/creer_utilisateur.php "Administrateur" admin@universite.sn administrateur
 ```
 

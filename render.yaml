@@ -1,6 +1,7 @@
 # Blueprint Render : https://render.com/docs/blueprint-spec
-# Avant de déployer : créez une base MySQL managée (ou utilisez une base externe)
-# puis renseignez DB_HOST, DB_DATABASE, DB_USERNAME et DB_PASSWORD dans le dashboard.
+# Base recommandée : TiDB Cloud Starter (MySQL-compatible, gratuit et sans expiration).
+# Avant de déployer, renseigner les 4 secrets DB_HOST, DB_DATABASE, DB_USERNAME,
+# DB_PASSWORD dans le dashboard Render (voir DEPLOY.md).
 services:
   - type: web
     name: reservation-salles
@@ -19,15 +20,18 @@ services:
         value: "8000"
       - key: DB_DRIVER
         value: mysql
+      # TiDB Cloud Starter (MySQL-compatible) : port 4000 + TLS obligatoire.
       - key: DB_HOST
         sync: false
       - key: DB_PORT
-        value: "3306"
+        value: "4000"
       - key: DB_DATABASE
         sync: false
       - key: DB_USERNAME
         sync: false
       - key: DB_PASSWORD
         sync: false
-    # Pour conserver les photos téléversées, ajouter un Disk monté sur
-    # /var/www/html/public/assets/salles (offre payante Render ; voir DEPLOY.md).
+      - key: DB_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+    # Le plan gratuit Render ne conserve pas les fichiers téléversés entre les
+    # redémarrages : utiliser des URLs d'images, ou ajouter un Disk (offre payante).

@@ -64,7 +64,7 @@ migrations et seed **idempotents** exécutés automatiquement au démarrage.
 1. Créer une base **MySQL** managée dans Render (ou utiliser une base externe) et récupérer `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`.
 2. `New +` → **Blueprint** → sélectionner ce dépôt : `render.yaml` crée le service Docker avec `healthCheckPath: /health`.
 3. Dans l’onglet **Environment**, renseigner les 4 variables `DB_*` (`sync: false`) et, si requis, `DB_SSL_CA`.
-4. Activer un **Disk** monté sur `/var/www/html/public/assets/salles` (déjà déclaré dans `render.yaml`, offre payante).
+4. *(Recommandé, offre payante)* Ajouter un **Disk** monté sur `/var/www/html/public/assets/salles` pour conserver les photos téléversées ; sans disque, privilégier les URLs d’images dans la galerie.
 5. Déployer. Au démarrage, `docker/entrypoint.sh` applique les migrations (`001` → `006`) et le seed de salles.
 6. Créer le compte administrateur (ci-dessous), puis ouvrir l’URL `https://<service>.onrender.com`.
 

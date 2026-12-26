@@ -29,8 +29,5 @@ services:
         sync: false
       - key: DB_PASSWORD
         sync: false
-    # Disque persistant pour les photos téléversées (offre payante Render).
-    disk:
-      name: salle-uploads
-      mountPath: /var/www/html/public/assets/salles
-      sizeGB: 1
+    # Pour conserver les photos téléversées, ajouter un Disk monté sur
+    # /var/www/html/public/assets/salles (offre payante Render ; voir DEPLOY.md).

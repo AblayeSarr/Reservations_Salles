@@ -79,13 +79,13 @@ mysql --version
 Cloner le dépôt :
 
 ```bash
-git clone https://github.com/AblayeSarr/ReservationSalles.git
+git clone https://github.com/AblayeSarr/Reservations_Salles.git
 ```
 
 Entrer dans le projet :
 
 ```bash
-cd ReservationSalles
+cd Reservations_Salles
 ```
 
 ---
@@ -1062,7 +1062,7 @@ ARCHITECTURE.md
 # 29. Structure du projet
 
 ```text
-ReservationSalles/
+Reservations_Salles/
 
 │
 

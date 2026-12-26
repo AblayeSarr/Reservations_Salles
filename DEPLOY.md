@@ -44,7 +44,7 @@ Vérifier : https://github.com/AblayeSarr/Reservations_Salles contient `Dockerfi
 ### 3. Déployer sur Render
 
 1. Ouvrir : **https://render.com/deploy?repo=https://github.com/AblayeSarr/Reservations_Salles.git**
-2. Se connecter avec GitHub ; laisser le nom `reservation-salles`, branche `main`, blueprint `render.yaml`.
+2. Se connecter avec GitHub ; laisser le nom `reservations-salles-campus`, branche `main`, blueprint `render.yaml`.
 3. Renseigner les **4 secrets** (`sync: false`) :
 
 | Clé | Valeur TiDB |
@@ -55,7 +55,7 @@ Vérifier : https://github.com/AblayeSarr/Reservations_Salles contient `Dockerfi
 | `DB_PASSWORD` | Mot de passe généré |
 
 4. **Deploy Web Service** → au démarrage, `docker/entrypoint.sh` applique les migrations `001`→`007` et le seed de salles.
-5. Vérifier : https://reservation-salles.onrender.com/health → `{"status":"ok"}`.
+5. Vérifier : https://reservations-salles-campus.onrender.com/health → `{"status":"ok"}`.
 
 > Sans disque persistant sur le plan gratuit, les photos **téléversées** disparaissent au redémarrage : utiliser des **URLs d’images** dans la galerie admin (3 à 7 images), ou ajouter un Disk payant monté sur `/var/www/html/public/assets/salles`.
 
@@ -70,7 +70,7 @@ read -rsp "Mot de passe TiDB : " DB_PASSWORD && export DB_PASSWORD
 DB_DRIVER=mysql DB_HOST=<hôte TiDB> DB_PORT=4000 \
 DB_DATABASE=reservation_salles DB_USERNAME=<xxxxxxxx.root> \
 DB_SSL_CA=/etc/ssl/certs/ca-certificates.crt \
-php database/creer_utilisateur.php "Ablaye Sarr" sarrablaye295@gmail.com administrateur
+php database/creer_utilisateur.php "Ablaye Sarr" votre-adresse@exemple.com administrateur
 unset DB_PASSWORD
 ```
 
@@ -79,7 +79,10 @@ Saisir un mot de passe (8 caractères min.). Puis se connecter sur `/connexion`.
 
 ### 5. Lien de déploiement
 
-**`https://reservation-salles.onrender.com`** (`/health`, `/catalogue`, `/admin`).
+> `reservation-salles.onrender.com` appartient à un autre projet : ne pas s’y connecter.
+> Si Render ajoute un suffixe au nom, utiliser l’adresse affichée dans le dashboard.
+
+**`https://reservations-salles-campus.onrender.com`** (`/health`, `/catalogue`, `/admin`).
 
 ---
 

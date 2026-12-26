@@ -1,0 +1,36 @@
+# Blueprint Render : https://render.com/docs/blueprint-spec
+# Avant de déployer : créez une base MySQL managée (ou utilisez une base externe)
+# puis renseignez DB_HOST, DB_DATABASE, DB_USERNAME et DB_PASSWORD dans le dashboard.
+services:
+  - type: web
+    name: reservation-salles
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: RESPONSE_FORMAT
+        value: html
+      - key: PORT
+        value: "8000"
+      - key: DB_DRIVER
+        value: mysql
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_DATABASE
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+    # Disque persistant pour les photos téléversées (offre payante Render).
+    disk:
+      name: salle-uploads
+      mountPath: /var/www/html/public/assets/salles
+      sizeGB: 1

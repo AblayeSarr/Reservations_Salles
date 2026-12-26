@@ -4,32 +4,25 @@ namespace App\DTO;
 
 class CreerReservationDTO
 {
-    private int $salleId;
-    private string $responsable;
-    private string $email;
-    private string $motif;
-    private \DateTimeImmutable $dateDebut;
-    private \DateTimeImmutable $dateFin;
-
     public function __construct(
-    int $salleId,
-    string $responsable,
-    string $email,
-    string $motif,
-    \DateTimeImmutable $dateDebut,
-    \DateTimeImmutable $dateFin
+        private int $salleId,
+        private string $responsable,
+        private string $email,
+        private string $motif,
+        private \DateTimeImmutable $dateDebut,
+        private \DateTimeImmutable $dateFin,
+        private ?int $utilisateurId = null
     ) {
-    $this->salleId = $salleId;
-    $this->responsable = $responsable;
-    $this->email = $email;
-    $this->motif = $motif;
-    $this->dateDebut = $dateDebut;
-    $this->dateFin = $dateFin;
     }
 
     public function getSalleId(): int
     {
         return $this->salleId;
+    }
+
+    public function getUtilisateurId(): ?int
+    {
+        return $this->utilisateurId;
     }
 
     public function getResponsable(): string

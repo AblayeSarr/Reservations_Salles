@@ -1,4 +1,3 @@
-
 <?php
 
 $title = '405 — Méthode non autorisée';

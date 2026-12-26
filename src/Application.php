@@ -2,91 +2,107 @@
 
 namespace App;
 
+use App\Exception\AccesRefuseException;
+use App\Exception\AuthentificationRequiseException;
+use App\Exception\ReservationIntrouvableException;
+use App\Middleware\MiddlewareInterface;
+use App\Response\ResponseStrategyInterface;
 use FastRoute\Dispatcher;
 use Illuminate\Database\Capsule\Manager as Capsule;
 
 class Application
 {
+    /**
+     * $capsule n'est pas utilisé ici : le recevoir garantit qu'Eloquent est
+     * démarré avant l'exécution du premier contrôleur.
+     *
+     * @param MiddlewareInterface[] $middlewares exécutés dans l'ordre avant l'action
+     */
     public function __construct(
         private Dispatcher $dispatcher,
         private \Closure $controllerResolver,
-        private Capsule $capsule
+        private Capsule $capsule,
+        private ResponseStrategyInterface $responseStrategy,
+        private array $middlewares = [],
+        private bool $debug = false
     ) {
     }
 
     public function run(): void
     {
-        $httpMethod = $_SERVER['REQUEST_METHOD'];
-
-        $uri = rawurldecode(
-            parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)
-        );
+        $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 
         $routeInfo = $this->dispatcher->dispatch(
-            $httpMethod,
-            $uri
+            $_SERVER['REQUEST_METHOD'],
+            rawurldecode(is_string($uri) ? $uri : '/')
         );
 
-        if ($routeInfo[0] === Dispatcher::NOT_FOUND) {
-            http_response_code(404);
+        switch ($routeInfo[0]) {
+            case Dispatcher::NOT_FOUND:
+                $this->renderError(404, [
+                    'message' => 'La page demandée est introuvable.',
+                ]);
+                break;
 
-            $message = 'La page demandée est introuvable.';
+            case Dispatcher::METHOD_NOT_ALLOWED:
+                $allowed = implode(', ', $routeInfo[1]);
 
-            require dirname(__DIR__)
-                . '/templates/error/404.php';
+                header('Allow: ' . $allowed);
 
-            return;
+                $this->renderError(405, ['allowed' => $allowed]);
+                break;
+
+            case Dispatcher::FOUND:
+                $this->execute($routeInfo[1], $routeInfo[2]);
+                break;
         }
+    }
 
-        if ($routeInfo[0] === Dispatcher::METHOD_NOT_ALLOWED) {
-            http_response_code(405);
+    /**
+     * @param array{0: class-string, 1: string} $handler
+     * @param array<string, string> $vars
+     */
+    private function execute(array $handler, array $vars): void
+    {
+        [$controllerClass, $method] = $handler;
 
-            $allowedMethods = $routeInfo[1];
-            $allowed = implode(', ', $allowedMethods);
-
-            header('Allow: ' . $allowed);
-
-            $message = 'La méthode HTTP utilisée n\'est pas autorisée pour cette ressource.';
-
-            require dirname(__DIR__)
-                . '/templates/error/405.php';
-
-            return;
-        }
-
-        if ($routeInfo[0] === Dispatcher::FOUND) {
-            try {
-                $handler = $routeInfo[1];
-                $vars = $routeInfo[2];
-
-                [$controllerName, $method] = explode(
-                    '::',
-                    $handler,
-                    2
-                );
-
-                $controllerClass = 'App\\Controller\\' . $controllerName;
-
-                $controller = ($this->controllerResolver)(
-                    $controllerClass
-                );
-
-                $controller->$method(
-                    ...array_values($vars)
-                );
-            } catch (\Throwable $exception) {
-                http_response_code(500);
-
-                error_log(
-                    $exception->getMessage() . "\n" . $exception->getTraceAsString()
-                );
-
-                $title = '500 — Erreur interne';
-                $message = 'Une erreur interne est survenue. Veuillez réessayer plus tard.';
-
-                require dirname(__DIR__)
-                    . '/templates/error/500.php';
+        try {
+            foreach ($this->middlewares as $middleware) {
+                $middleware->verifier($_SERVER['REQUEST_METHOD'], $handler);
             }
+
+            $controller = ($this->controllerResolver)($controllerClass);
+
+            // Les seuls paramètres de route sont des identifiants (\d+).
+            $controller->$method(...array_map('intval', array_values($vars)));
+        } catch (AuthentificationRequiseException $exception) {
+            // Après connexion, on revient à la page demandée (pas à un POST).
+            if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+                $_SESSION['apres_connexion'] = $_SERVER['REQUEST_URI'];
+            }
+
+            $_SESSION['error'] = $exception->getMessage();
+
+            header('Location: /connexion');
+        } catch (AccesRefuseException $exception) {
+            $this->renderError(403, ['message' => $exception->getMessage()]);
+        } catch (ReservationIntrouvableException $exception) {
+            $this->renderError(404, ['message' => $exception->getMessage()]);
+        } catch (\Throwable $exception) {
+            error_log((string) $exception);
+
+            $this->renderError(500, [
+                'message' => $this->debug
+                    ? $exception->getMessage()
+                    : 'Une erreur interne est survenue. Veuillez réessayer plus tard.',
+            ]);
         }
+    }
+
+    private function renderError(int $status, array $data): void
+    {
+        http_response_code($status);
+
+        echo $this->responseStrategy->render('error/' . $status, $data);
     }
 }

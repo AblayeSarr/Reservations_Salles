@@ -2,12 +2,23 @@
 
 namespace Tests\Unit;
 
+use App\DTO\PageResultat;
 use App\Model\Reservation;
 use App\Repository\ReservationRepositoryInterface;
 
 class FakeReservationRepository implements ReservationRepositoryInterface
 {
     public function findAll(): array
+    {
+        return [];
+    }
+
+    public function paginate(int $page, int $parPage, ?int $salleId = null, ?int $utilisateurId = null, ?string $email = null): PageResultat
+    {
+        return new PageResultat([], 0, $page, $parPage);
+    }
+
+    public function findUpcomingBySalle(int $salleId, \DateTimeInterface $depuis): array
     {
         return [];
     }

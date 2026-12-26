@@ -41,4 +41,32 @@ class SalleValidatorTest extends TestCase
         $this->assertFalse($result->isValid());
         $this->assertArrayHasKey('type', $result->errors());
     }
+
+    public function test_les_donnees_du_formulaire_sont_typees(): void
+    {
+        $result = (new SalleValidator())->validate([
+            'nom' => 'Salle Test',
+            'batiment' => 'Bâtiment A',
+            'capacite' => '30',
+            'type' => 'cours',
+            'active' => '0',
+        ]);
+
+        $this->assertTrue($result->isValid());
+        $this->assertSame(30, $result->data()['capacite']);
+        $this->assertFalse($result->data()['active']);
+    }
+
+    public function test_capacite_non_entiere(): void
+    {
+        $result = (new SalleValidator())->validate([
+            'nom' => 'Salle Test',
+            'batiment' => 'Bâtiment A',
+            'capacite' => '12abc',
+            'type' => 'cours',
+            'active' => '1',
+        ]);
+
+        $this->assertSame(['capacite'], array_keys($result->errors()));
+    }
 }

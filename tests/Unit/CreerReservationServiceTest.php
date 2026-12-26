@@ -55,6 +55,8 @@ class CreerReservationServiceTest extends TestCase
             \App\Exception\SalleIndisponibleException::class
         );
 
+        $this->expectExceptionMessage('La salle demandée n’existe pas.');
+
         $service->creer($dto);
     }
 
@@ -78,6 +80,8 @@ class CreerReservationServiceTest extends TestCase
         $this->expectException(
             \App\Exception\SalleIndisponibleException::class
         );
+
+        $this->expectExceptionMessage('Cette salle ne peut pas être réservée.');
 
         $service->creer($dto);
     }
@@ -103,6 +107,8 @@ class CreerReservationServiceTest extends TestCase
             \InvalidArgumentException::class
         );
 
+        $this->expectExceptionMessage('La date de début doit être avant la date de fin.');
+
         $service->creer($dto);
     }
 
@@ -126,6 +132,8 @@ class CreerReservationServiceTest extends TestCase
         $this->expectException(
             \InvalidArgumentException::class
         );
+
+        $this->expectExceptionMessage('Une réservation ne peut pas dépasser quatre heures.');
 
         $service->creer($dto);
     }
@@ -151,6 +159,8 @@ class CreerReservationServiceTest extends TestCase
             \InvalidArgumentException::class
         );
 
+        $this->expectExceptionMessage('La réservation doit commencer dans le futur.');
+
         $service->creer($dto);
     }
 
@@ -174,6 +184,8 @@ class CreerReservationServiceTest extends TestCase
         $this->expectException(
             \App\Exception\SalleIndisponibleException::class
         );
+
+        $this->expectExceptionMessage('La salle est indisponible pendant cette période.');
 
         $service->creer($dto);
     }
@@ -201,5 +213,25 @@ class CreerReservationServiceTest extends TestCase
             Reservation::class,
             $reservation
         );
+    }
+
+    public function test_creation_reussit_pour_une_duree_de_4_heures_exactement(): void
+    {
+        $service = new CreerReservationService(
+            new FakeSalleRepository(),
+            new FakeReservationRepository(),
+            new FakeReservationFactory()
+        );
+
+        $dto = new CreerReservationDTO(
+            2,
+            'Ablaye Sarr',
+            'ablaye@example.com',
+            'Cours de PHP',
+            new \DateTimeImmutable('2030-09-10 14:00:00'),
+            new \DateTimeImmutable('2030-09-10 18:00:00')
+        );
+
+        $this->assertSame('confirmée', $service->creer($dto)->statut);
     }
 }

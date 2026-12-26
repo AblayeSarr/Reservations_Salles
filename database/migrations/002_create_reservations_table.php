@@ -14,6 +14,9 @@ return new class {
                 ->constrained('salles')
                 ->cascadeOnDelete();
 
+            $table->unsignedBigInteger('utilisateur_id')->nullable();
+            $table->index('utilisateur_id');
+
             $table->string('responsable', 150);
             $table->string('email', 255);
             $table->string('motif', 255);

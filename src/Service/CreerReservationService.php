@@ -11,6 +11,8 @@ use App\Repository\SalleRepositoryInterface;
 
 class CreerReservationService
 {
+    private const DUREE_MAX_HEURES = 4;
+
     public function __construct(
         private SalleRepositoryInterface $salleRepository,
         private ReservationRepositoryInterface $reservationRepository,
@@ -30,7 +32,7 @@ class CreerReservationService
 
         if (!$salle->active) {
             throw new SalleIndisponibleException(
-                'La salle demandée est inactive.'
+                'Cette salle ne peut pas être réservée.'
             );
         }
 
@@ -40,15 +42,13 @@ class CreerReservationService
             );
         }
 
-        $duree = $dto->getDateDebut()->diff($dto->getDateFin());
+        $finMaximale = $dto->getDateDebut()->modify(
+            '+' . self::DUREE_MAX_HEURES . ' hours'
+        );
 
-        $dureeEnMinutes = ($duree->days * 24 * 60)
-            + ($duree->h * 60)
-            + $duree->i;
-
-        if ($dureeEnMinutes > 240) {
+        if ($dto->getDateFin() > $finMaximale) {
             throw new \InvalidArgumentException(
-                'La durée de réservation ne peut pas dépasser 4 heures.'
+                'Une réservation ne peut pas dépasser quatre heures.'
             );
         }
 
@@ -68,12 +68,12 @@ class CreerReservationService
 
         if ($reservationExistante !== null) {
             throw new SalleIndisponibleException(
-                'La salle est déjà réservée sur ce créneau.'
+                'La salle est indisponible pendant cette période.'
             );
         }
 
         $reservation = $this->reservationFactory->create($dto);
 
-      return $this->reservationRepository->save($reservation);
+        return $this->reservationRepository->save($reservation);
     }
 }

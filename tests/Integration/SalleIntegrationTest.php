@@ -6,7 +6,9 @@ use App\Model\Salle;
 use Illuminate\Database\Capsule\Manager as Capsule;
 use PHPUnit\Framework\TestCase;
 use App\Model\Reservation;
+use App\Exception\ReservationIntrouvableException;
 use App\Repository\ReservationRepository;
+use App\Service\AnnulerReservationService;
 
 class SalleIntegrationTest extends TestCase
 {
@@ -14,7 +16,12 @@ class SalleIntegrationTest extends TestCase
     {
         parent::setUp();
 
-        require dirname(__DIR__, 2) . '/config/database.php';
+        // Base SQLite en mémoire (voir phpunit.xml), recréée pour chaque test.
+        $racine = dirname(__DIR__, 2);
+        $capsule = require $racine . '/config/database.php';
+
+        (require $racine . '/database/migrations/001_create_salles_table.php')->up($capsule);
+        (require $racine . '/database/migrations/002_create_reservations_table.php')->up($capsule);
     }
 
     public function test_creation_d_une_salle_avec_eloquent(): void
@@ -126,5 +133,49 @@ class SalleIntegrationTest extends TestCase
 
         $reservation->delete();
         $salle->delete();
+    }
+
+    public function test_une_reservation_annulee_ou_voisine_ne_bloque_pas_la_salle(): void
+    {
+        $salle = Salle::create([
+            'nom' => 'Salle Libre',
+            'batiment' => 'Bâtiment Test',
+            'capacite' => 30,
+            'type' => 'cours',
+            'active' => true,
+        ]);
+
+        $reservation = Reservation::create([
+            'salle_id' => $salle->id,
+            'responsable' => 'Ablaye Sarr',
+            'email' => 'ablaye@example.com',
+            'motif' => 'Test voisinage',
+            'date_debut' => '2030-09-10 10:00:00',
+            'date_fin' => '2030-09-10 12:00:00',
+            'statut' => 'confirmée',
+        ]);
+
+        $repository = new ReservationRepository();
+
+        $this->assertNull($repository->findOverlapping(
+            $salle->id,
+            new \DateTimeImmutable('2030-09-10 12:00:00'),
+            new \DateTimeImmutable('2030-09-10 14:00:00')
+        ));
+
+        (new AnnulerReservationService($repository))->annuler($reservation->id);
+
+        $this->assertNull($repository->findOverlapping(
+            $salle->id,
+            new \DateTimeImmutable('2030-09-10 10:00:00'),
+            new \DateTimeImmutable('2030-09-10 12:00:00')
+        ));
+    }
+
+    public function test_annuler_une_reservation_inconnue(): void
+    {
+        $this->expectException(ReservationIntrouvableException::class);
+
+        (new AnnulerReservationService(new ReservationRepository()))->annuler(999);
     }
 }

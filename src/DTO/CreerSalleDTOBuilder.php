@@ -9,6 +9,7 @@ class CreerSalleDTOBuilder
     private int $capacite;
     private string $type;
     private bool $active = true;
+    private ?string $image = null;
 
     public function nom(string $nom): self
     {
@@ -45,6 +46,13 @@ class CreerSalleDTOBuilder
         return $this;
     }
 
+    public function image(?string $image): self
+    {
+        $this->image = $image;
+
+        return $this;
+    }
+
     public function build(): CreerSalleDTO
     {
         return new CreerSalleDTO(
@@ -52,7 +60,8 @@ class CreerSalleDTOBuilder
             $this->batiment,
             $this->capacite,
             $this->type,
-            $this->active
+            $this->active,
+            $this->image
         );
     }
 }

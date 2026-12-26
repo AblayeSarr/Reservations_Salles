@@ -2,7 +2,7 @@
 
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 
-require_once dirname(__DIR__) . '/config/database.php';
+require dirname(__DIR__) . '/config/database.php';
 
 use App\Model\Salle;
 
@@ -44,16 +44,18 @@ $salles = [
     ],
 ];
 
-foreach ($salles as $donnees) {
-    $salle = Salle::where('nom', $donnees['nom'])
-        ->where('batiment', $donnees['batiment'])
-        ->first();
+try {
+    foreach ($salles as $donnees) {
+        $salle = Salle::firstOrCreate(
+            ['nom' => $donnees['nom'], 'batiment' => $donnees['batiment']],
+            $donnees
+        );
 
-    if ($salle === null) {
-        Salle::create($donnees);
-
-        echo "Salle créée : {$donnees['nom']}";
-    } else {
-        echo "Salle déjà existante : {$donnees['nom']}";
+        echo ($salle->wasRecentlyCreated ? 'Salle créée : ' : 'Salle déjà existante : ')
+            . $donnees['nom'] . PHP_EOL;
     }
+} catch (\PDOException $exception) {
+    fwrite(STDERR, 'Erreur de base de données : ' . $exception->getMessage() . PHP_EOL);
+
+    exit(1);
 }

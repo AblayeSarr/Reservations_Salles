@@ -2,39 +2,32 @@
 
 namespace App\Validation;
 
-use Respect\Validation\Exceptions\ValidationException;
+use App\Model\Salle;
+use Respect\Validation\Validatable;
 use Respect\Validation\Validator as v;
 
 class SalleValidator implements ValidatorInterface
 {
-    private $nomValidator;
-    private $batimentValidator;
-    private $capaciteValidator;
-    private $typeValidator;
-    private $activeValidator;
+    private const MESSAGES = [
+        'nom' => 'Le nom doit contenir entre 2 et 100 caractères.',
+        'batiment' => 'Le bâtiment doit contenir entre 2 et 100 caractères.',
+        'capacite' => 'La capacité doit être un entier compris entre 1 et 1 000.',
+        'type' => 'Le type de salle est invalide.',
+        'active' => 'La valeur doit être un booléen.',
+    ];
+
+    /** @var array<string, Validatable> */
+    private array $validators;
 
     public function __construct()
     {
-        $this->nomValidator = v::stringType()
-            ->notEmpty()
-            ->length(2, 100);
-
-        $this->batimentValidator = v::stringType()
-            ->notEmpty()
-            ->length(2, 100);
-
-        $this->capaciteValidator = v::intType()
-            ->between(1, 1000);
-
-        $this->typeValidator = v::in([
-            'cours',
-            'informatique',
-            'laboratoire',
-            'amphitheatre',
-            'reunion',
-        ]);
-
-        $this->activeValidator = v::boolType();
+        $this->validators = [
+            'nom' => v::stringType()->length(2, 100),
+            'batiment' => v::stringType()->length(2, 100),
+            'capacite' => v::intVal()->between(1, 1000),
+            'type' => v::in(Salle::TYPES, true),
+            'active' => v::boolVal(),
+        ];
     }
 
     public function validate(array $data): ValidationResult
@@ -42,32 +35,31 @@ class SalleValidator implements ValidatorInterface
         $errors = [];
         $acceptedData = [];
 
-        $validators = [
-            'nom' => $this->nomValidator,
-            'batiment' => $this->batimentValidator,
-            'capacite' => $this->capaciteValidator,
-            'type' => $this->typeValidator,
-            'active' => $this->activeValidator,
-        ];
+        foreach ($this->validators as $field => $validator) {
+            $value = $data[$field] ?? null;
 
-        foreach ($validators as $field => $validator) {
-            if (!array_key_exists($field, $data)) {
-                $errors[$field] = [
-                    'Ce champ est obligatoire.'
-                ];
-
-                continue;
+            if (is_string($value)) {
+                $value = trim($value);
             }
 
-            try {
-                $validator->check($data[$field]);
-
-                $acceptedData[$field] = $data[$field];
-            } catch (ValidationException $exception) {
-                $errors[$field] = [
-                    $exception->getMessage()
-                ];
+            if ($value === null || $value === '') {
+                $errors[$field] = ['Ce champ est obligatoire.'];
+            } elseif (!$validator->validate($value)) {
+                $errors[$field] = [self::MESSAGES[$field]];
+            } else {
+                $acceptedData[$field] = $value;
             }
+        }
+
+        if (isset($acceptedData['capacite'])) {
+            $acceptedData['capacite'] = (int) $acceptedData['capacite'];
+        }
+
+        if (isset($acceptedData['active'])) {
+            $acceptedData['active'] = filter_var(
+                $acceptedData['active'],
+                FILTER_VALIDATE_BOOL
+            );
         }
 
         return new ValidationResult(

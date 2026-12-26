@@ -44,6 +44,7 @@ Pour installer et exécuter le projet, il faut disposer de :
 * MySQL 8 ou supérieur ;
 * Git ;
 * l'extension PHP PDO MySQL ;
+* l'extension PHP PDO SQLite, pour les tests d'intégration ;
 * l'extension PHP mbstring ;
 * l'extension PHP XML, nécessaire notamment pour PHPUnit.
 
@@ -116,7 +117,7 @@ Le dossier `vendor/` est généré automatiquement par Composer et n'est pas ver
 Copier le fichier d'exemple :
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
 
 Puis modifier `.env` avec les paramètres correspondant à votre installation MySQL.
@@ -203,6 +204,7 @@ Elles sont composées de :
 ```text
 001_create_salles_table.php
 002_create_reservations_table.php
+003_create_utilisateurs_table.php
 ```
 
 ## Table `salles`
@@ -247,16 +249,12 @@ La réservation possède une clé étrangère vers la salle.
 
 # 9. Exécution des migrations
 
-Les migrations de ce projet sont des scripts PHP.
+Le script `database/migrate.php` exécute les migrations dans l'ordre. Une table déjà présente est ignorée : il peut être relancé sans risque.
 
-Depuis la racine du projet, elles peuvent être exécutées avec PHP après avoir vérifié la configuration de la base de données.
-
-Les scripts doivent être exécutés dans l'ordre :
+Depuis la racine du projet, après avoir configuré `.env` :
 
 ```bash
-php database/migrations/001_create_salles_table.php
-
-php database/migrations/002_create_reservations_table.php
+php database/migrate.php
 ```
 
 Après leur exécution, vérifier les tables :
@@ -270,8 +268,9 @@ SHOW TABLES;
 Les tables attendues sont :
 
 ```text
-salles
 reservations
+salles
+utilisateurs
 ```
 
 ---
@@ -308,6 +307,18 @@ php database/seed.php
 
 ---
 
+## Création d'un compte administrateur
+
+Consulter les salles et les réservations est public. Réserver ou annuler demande un compte, et gérer les salles demande un compte administrateur.
+
+```bash
+php database/creer_utilisateur.php "Awa Ndiaye" awa.ndiaye@universite.sn administrateur
+```
+
+Le mot de passe est demandé ensuite. Sans le dernier argument, le compte est un simple responsable. La connexion se fait sur `/connexion`.
+
+---
+
 # 11. Lancement de l'application
 
 Le point d'entrée HTTP unique de l'application est :
@@ -322,11 +333,29 @@ Lancer le serveur PHP intégré depuis la racine du projet :
 php -S localhost:8000 -t public
 ```
 
+> Si votre `.env` définit `PORT=8081` (ex. Docker/PhpMyAdmin), adaptez la commande : `php -S localhost:8081 -t public`.
+
 Puis ouvrir :
 
 ```text
 http://localhost:8000
 ```
+
+## Avec Docker
+
+Dans `.env`, choisir un `DB_USERNAME` différent de `root` (l'image MySQL le refuse) et renseigner `DB_PASSWORD` et `DB_ROOT_PASSWORD`. L'hôte de la base est défini par `compose.yaml`.
+
+```bash
+docker compose up -d --build
+docker compose exec app php database/migrate.php
+docker compose exec app php database/seed.php
+docker compose exec app php database/creer_utilisateur.php "Nom" email administrateur
+```
+
+Pour un déploiement sur Render, Fly.io ou Railway (variables d'environnement,
+volume pour les photos téléversées, healthcheck `/health`), voir [DEPLOY.md](DEPLOY.md).
+
+---
 
 L'application utilise `public/index.php` comme Front Controller.
 
@@ -346,6 +375,9 @@ Principales routes :
 
 ```text
 GET  /
+GET  /connexion
+POST /connexion
+POST /deconnexion
 GET  /salles
 GET  /salles/create
 POST /salles
@@ -836,8 +868,10 @@ vendor/bin/phpunit
 Résultat attendu pour la version actuelle :
 
 ```text
-OK (17 tests, 25 assertions)
+OK (37 tests, 63 assertions)
 ```
+
+Les tests d'intégration utilisent une base SQLite en mémoire, configurée dans `phpunit.xml` : ils ne touchent jamais la base MySQL et nécessitent l'extension `pdo_sqlite`.
 
 Les tests unitaires du service utilisent des faux repositories afin de tester les règles métier sans dépendre d'une base MySQL réelle.
 
@@ -1031,13 +1065,18 @@ ReservationSalles/
 │
 
 ├── config/
+│   ├── acces.php
 │   ├── container.php
-│   └── database.php
+│   ├── database.php
+│   └── env.php
 │
 ├── database/
 │   ├── migrations/
 │   │   ├── 001_create_salles_table.php
-│   │   └── 002_create_reservations_table.php
+│   │   ├── 002_create_reservations_table.php
+│   │   └── 003_create_utilisateurs_table.php
+│   ├── creer_utilisateur.php
+│   ├── migrate.php
 │   └── seed.php
 │
 ├── public/
@@ -1084,11 +1123,21 @@ ReservationSalles/
 │   │   ├── AnnulerReservationService.php
 │   │   └── CreerReservationService.php
 │   │
-│   └── Validation/
-│       ├── ReservationValidator.php
-│       ├── SalleValidator.php
-│       ├── ValidationResult.php
-│       └── ValidatorInterface.php
+│   ├── Middleware/
+│   ├── Security/
+│   ├── Response/
+│   │   ├── HtmlResponseStrategy.php
+│   │   ├── JsonResponseStrategy.php
+│   │   └── ResponseStrategyInterface.php
+│   │
+│   ├── Validation/
+│   │   ├── ReservationValidator.php
+│   │   ├── SalleValidator.php
+│   │   ├── ValidationResult.php
+│   │   └── ValidatorInterface.php
+│   │
+│   └── View/
+│       └── ViewRenderer.php
 │
 ├── templates/
 │   ├── error/
@@ -1125,15 +1174,13 @@ composer install
 ## Configurer l'environnement
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
 
 ## Créer les tables
 
 ```bash
-php database/migrations/001_create_salles_table.php
-
-php database/migrations/002_create_reservations_table.php
+php database/migrate.php
 ```
 
 ## Ajouter les données initiales
@@ -1235,6 +1282,8 @@ Les principes suivants sont appliqués :
 * `.env.example` ne contient pas de secret réel ;
 * les dépendances sont versionnées via `composer.lock` ;
 * `vendor/` n'est pas versionné ;
+* les mots de passe sont hachés ;
+* les formulaires sont protégés contre les attaques CSRF ;
 * les données utilisateur sont validées ;
 * les données affichées dans les vues sont échappées ;
 * les responsabilités sont séparées entre les différentes couches ;

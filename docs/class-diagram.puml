@@ -1,29 +1,216 @@
 @startuml
+hide empty members
 
-class Salle {
-    - id : int
-    - nom : string
-    - batiment : string
-    - capacite : int
-    - type : string
-    - active : bool
-    - created_at : DateTime
-    - updated_at : DateTime
+package Model {
+  class Salle {
+    + id : int
+    + nom : string
+    + batiment : string
+    + capacite : int
+    + type : string
+    + active : bool
+    + created_at : DateTime
+    + updated_at : DateTime
+    + reservations() : HasMany
+  }
+  class Utilisateur {
+    + id : int
+    + nom : string
+    + email : string
+    + mot_de_passe : string
+    + role : string
+    + estAdministrateur() : bool
+  }
+  class Reservation {
+    + id : int
+    + salle_id : int
+    + responsable : string
+    + email : string
+    + motif : string
+    + date_debut : DateTime
+    + date_fin : DateTime
+    + statut : string
+    + created_at : DateTime
+    + updated_at : DateTime
+    + salle() : BelongsTo
+  }
 }
-
-class Reservation {
-    - id : int
-    - salle_id : int
-    - responsable : string
-    - email : string
-    - motif : string
-    - date_debut : DateTime
-    - date_fin : DateTime
-    - statut : string
-    - created_at : DateTime
-    - updated_at : DateTime
+package Security {
+  class Authentification {
+    + connecter(utilisateur)
+    + deconnecter()
+    + utilisateur() : ?Utilisateur
+    + profil() : ?array
+  }
+  class Csrf {
+    + jeton() : string
+    + estValide(jeton) : bool
+  }
+}
+package Middleware {
+  interface MiddlewareInterface {
+    + verifier(methodeHttp, handler)
+  }
+  class AccesMiddleware
+  class CsrfMiddleware
+}
+package Repository {
+  interface UtilisateurRepositoryInterface {
+    + findById(id) : ?Utilisateur
+    + findByEmail(email) : ?Utilisateur
+    + save(utilisateur) : Utilisateur
+  }
+  class UtilisateurRepository
+  interface SalleRepositoryInterface {
+    + findAll() : array
+    + paginate(page, parPage) : PageResultat
+    + findById(id) : ?Salle
+    + save(salle) : Salle
+  }
+  interface ReservationRepositoryInterface {
+    + findAll() : array
+    + paginate(page, parPage, salleId) : PageResultat
+    + findUpcomingBySalle(salleId, depuis) : array
+    + findById(id) : ?Reservation
+    + findOverlapping(salleId, debut, fin) : ?Reservation
+    + save(reservation) : Reservation
+    + cancel(reservation) : Reservation
+  }
+  class SalleRepository
+  class ReservationRepository
+}
+package Service {
+  class AuthentifierUtilisateurService {
+    + authentifier(email, motDePasse) : ?Utilisateur
+  }
+  class CreerReservationService {
+    + creer(dto) : Reservation
+  }
+  class AnnulerReservationService {
+    + annuler(id) : Reservation
+  }
+}
+package Factory {
+  interface ReservationFactoryInterface {
+    + create(dto) : Reservation
+  }
+  class ReservationFactory
+}
+package DTO {
+  class CreerSalleDTO
+  class PageResultat
+  class CreerReservationDTO
+}
+package Validation {
+  interface ValidatorInterface {
+    + validate(data) : ValidationResult
+  }
+  class SalleValidator
+  class ConnexionValidator
+  class ReservationValidator
+  class ValidationResult {
+    + isValid() : bool
+    + errors() : array
+    + data() : array
+  }
+}
+package Response {
+  interface ResponseStrategyInterface {
+    + render(view, data) : string
+  }
+  class HtmlResponseStrategy
+  class JsonResponseStrategy
+}
+package View {
+  class ViewRenderer
+}
+package Controller {
+  class ConnexionController {
+    + create()
+    + store()
+    + destroy()
+  }
+  class HomeController {
+    + index()
+  }
+  class SalleController {
+    + index()
+    + show(id)
+    + create()
+    + store()
+    + edit(id)
+    + update(id)
+  }
+  class ReservationController {
+    + index()
+    + show(id)
+    + create()
+    + store()
+    + cancel(id)
+  }
+}
+package Exception {
+  class SalleIndisponibleException
+  class ReservationIntrouvableException
+}
+class Application {
+  + run()
 }
 
 Salle "1" -- "0..*" Reservation
-
+SalleRepository ..|> SalleRepositoryInterface
+ReservationRepository ..|> ReservationRepositoryInterface
+SalleRepository ..> Salle
+ReservationRepository ..> Reservation
+ReservationFactory ..|> ReservationFactoryInterface
+SalleValidator ..|> ValidatorInterface
+ReservationValidator ..|> ValidatorInterface
+ValidatorInterface ..> ValidationResult
+HtmlResponseStrategy ..|> ResponseStrategyInterface
+JsonResponseStrategy ..|> ResponseStrategyInterface
+HtmlResponseStrategy --> ViewRenderer
+CreerReservationService --> SalleRepositoryInterface
+CreerReservationService --> ReservationRepositoryInterface
+CreerReservationService --> ReservationFactoryInterface
+CreerReservationService ..> CreerReservationDTO
+CreerReservationService ..> SalleIndisponibleException
+AnnulerReservationService --> ReservationRepositoryInterface
+AnnulerReservationService ..> ReservationIntrouvableException
+HomeController --> SalleRepositoryInterface
+HomeController --> ReservationRepositoryInterface
+HomeController --> ResponseStrategyInterface
+SalleController --> SalleRepositoryInterface
+SalleController --> ReservationRepositoryInterface
+SalleController --> SalleValidator
+SalleController --> ResponseStrategyInterface
+SalleController ..> CreerSalleDTO
+ReservationController --> ReservationRepositoryInterface
+ReservationController --> SalleRepositoryInterface
+ReservationController --> ReservationValidator
+ReservationController --> CreerReservationService
+ReservationController --> AnnulerReservationService
+ReservationController --> ResponseStrategyInterface
+Application ..> HomeController
+Application ..> SalleController
+Application ..> ReservationController
+Application --> ResponseStrategyInterface
+UtilisateurRepository ..|> UtilisateurRepositoryInterface
+UtilisateurRepository ..> Utilisateur
+ConnexionValidator ..|> ValidatorInterface
+AccesMiddleware ..|> MiddlewareInterface
+CsrfMiddleware ..|> MiddlewareInterface
+AccesMiddleware --> Authentification
+CsrfMiddleware --> Csrf
+Authentification --> UtilisateurRepositoryInterface
+Authentification --> Csrf
+AuthentifierUtilisateurService --> UtilisateurRepositoryInterface
+ConnexionController --> ConnexionValidator
+ConnexionController --> AuthentifierUtilisateurService
+ConnexionController --> Authentification
+ConnexionController --> ResponseStrategyInterface
+ReservationController --> Authentification
+HtmlResponseStrategy --> Csrf
+HtmlResponseStrategy --> Authentification
+Application --> MiddlewareInterface
+Application ..> ConnexionController
 @enduml

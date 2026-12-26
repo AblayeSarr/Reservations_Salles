@@ -7,71 +7,63 @@ use App\Exception\ReservationIntrouvableException;
 use App\Exception\SalleIndisponibleException;
 use App\Repository\ReservationRepositoryInterface;
 use App\Repository\SalleRepositoryInterface;
+use App\Response\ResponseStrategyInterface;
+use App\Security\Authentification;
 use App\Service\AnnulerReservationService;
 use App\Service\CreerReservationService;
 use App\Validation\ReservationValidator;
-use App\Response\ResponseStrategyInterface;
 
 class ReservationController
 {
+    private const PAR_PAGE = 10;
+
     public function __construct(
         private ReservationRepositoryInterface $reservationRepository,
         private SalleRepositoryInterface $salleRepository,
         private ReservationValidator $reservationValidator,
         private CreerReservationService $creerReservationService,
         private AnnulerReservationService $annulerReservationService,
+        private Authentification $authentification,
         private ResponseStrategyInterface $responseStrategy
     ) {
     }
 
     public function index(): void
     {
-        $reservations = $this->reservationRepository->findAll();
+        $salleId = $this->salleIdDemandee();
 
-        $salles = $this->salleRepository->findAll();
+        $salleFilter = $salleId === null
+            ? null
+            : $this->salleRepository->findById($salleId);
 
-        $salleFilter = null;
+        $page = filter_var($_GET['page'] ?? null, FILTER_VALIDATE_INT) ?: 1;
 
-        if (isset($_GET['salle_id']) && $_GET['salle_id'] !== '') {
-            $salleId = (int) $_GET['salle_id'];
-
-            $salleFilter = $this->salleRepository->findById($salleId);
-
-            if ($salleFilter !== null) {
-                $reservations = array_filter(
-                    $reservations,
-                    static function ($reservation) use ($salleId): bool {
-                        return (int) $reservation->salle_id === $salleId;
-                    }
-                );
-            }
-        }
+        $utilisateur = $this->authentification->utilisateur();
+        $utilisateurId = ($utilisateur !== null && !$utilisateur->estAdministrateur()) ? (int) $utilisateur->id : null;
+        $email = ($utilisateur !== null && !$utilisateur->estAdministrateur()) ? (string) $utilisateur->email : null;
 
         $this->render('reservation/index', [
-            'reservations' => $reservations,
-            'salles' => $salles,
+            'pagination' => $this->reservationRepository->paginate(
+                $page,
+                self::PAR_PAGE,
+                $salleFilter?->id,
+                $utilisateurId,
+                $email
+            ),
+            'salles' => $this->salleRepository->findAll(),
             'salleFilter' => $salleFilter,
+            'mesReservations' => $utilisateurId !== null,
         ]);
     }
 
     public function create(): void
     {
-        $salles = array_filter(
-            $this->salleRepository->findAll(),
-            static function ($salle): bool {
-                return $salle->active;
-            }
-        );
+        $profil = $this->authentification->profil();
 
-        $data = [];
-        $errors = [];
-        $globalError = null;
-
-        $this->render('reservation/form', [
-            'salles' => $salles,
-            'data' => $data,
-            'errors' => $errors,
-            'globalError' => $globalError,
+        $this->renderForm([
+            'salle_id' => $this->salleIdDemandee(),
+            'responsable' => $profil['nom'] ?? '',
+            'email' => $profil['email'] ?? '',
         ]);
     }
 
@@ -82,109 +74,44 @@ class ReservationController
         $result = $this->reservationValidator->validate($data);
 
         if (!$result->isValid()) {
-            $errors = $result->errors();
+            http_response_code(422);
 
-            $salles = array_filter(
-                $this->salleRepository->findAll(),
-                static function ($salle): bool {
-                    return $salle->active;
-                }
-            );
-
-            $globalError = null;
-
-            $this->render('reservation/form', [
-                'salles' => $salles,
-                'data' => $data,
-                'errors' => $errors,
-                'globalError' => $globalError,
-            ]);
+            $this->renderForm($data, $result->errors());
 
             return;
         }
 
         $validatedData = $result->data();
-
-        try {
-            $dateDebut = new \DateTimeImmutable(
-                $validatedData['date_debut']
-            );
-
-            $dateFin = new \DateTimeImmutable(
-                $validatedData['date_fin']
-            );
-        } catch (\Exception $exception) {
-            $errors = [
-                'date_debut' => [
-                    'Le format de la date est invalide.'
-                ],
-                'date_fin' => [
-                    'Le format de la date est invalide.'
-                ],
-            ];
-
-            $salles = array_filter(
-                $this->salleRepository->findAll(),
-                static function ($salle): bool {
-                    return $salle->active;
-                }
-            );
-
-            $globalError = null;
-
-            $this->render('reservation/form', [
-                'salles' => $salles,
-                'data' => $data,
-                'errors' => $errors,
-                'globalError' => $globalError,
-            ]);
-
-            return;
-        }
+        $utilisateur = $this->authentification->utilisateur();
 
         $dto = CreerReservationDTO::builder()
             ->salleId($validatedData['salle_id'])
+            ->utilisateurId($utilisateur?->id !== null ? (int) $utilisateur->id : null)
             ->responsable($validatedData['responsable'])
             ->email($validatedData['email'])
             ->motif($validatedData['motif'])
-            ->dateDebut($dateDebut)
-            ->dateFin($dateFin)
+            ->dateDebut(new \DateTimeImmutable($validatedData['date_debut']))
+            ->dateFin(new \DateTimeImmutable($validatedData['date_fin']))
             ->build();
 
         try {
             $reservation = $this->creerReservationService->creer($dto);
-
-            $_SESSION['success'] = 'La réservation a été créée avec succès.';
-
-            header(
-                'Location: /reservations/'
-                . $reservation->id
-            );
-
-            exit;
         } catch (
             SalleIndisponibleException
             | \InvalidArgumentException $exception
         ) {
-            $errors = [];
-            $globalError = $exception->getMessage();
+            http_response_code(422);
 
-            $salles = array_filter(
-                $this->salleRepository->findAll(),
-                static function ($salle): bool {
-                    return $salle->active;
-                }
-            );
-
-            $this->render('reservation/form', [
-                'salles' => $salles,
-                'data' => $data,
-                'errors' => $errors,
-                'globalError' => $globalError,
-            ]);
+            $this->renderForm($data, [], $exception->getMessage());
 
             return;
         }
+
+        $_SESSION['success'] = 'Réservation confirmée.';
+
+        header('Location: /reservations/' . $reservation->id);
+
+        exit;
     }
 
     public function show(int $id): void
@@ -204,25 +131,37 @@ class ReservationController
 
     public function cancel(int $id): void
     {
-        try {
-            $this->annulerReservationService->annuler($id);
+        $utilisateur = $this->authentification->utilisateur();
+        $this->annulerReservationService->annuler($id, $utilisateur);
 
-            $_SESSION['success'] = 'La réservation a été annulée avec succès.';
+        $_SESSION['success'] = 'La réservation a été annulée avec succès.';
 
-            header('Location: /reservations');
+        header('Location: /reservations');
 
-            exit;
-        } catch (ReservationIntrouvableException $exception) {
-            http_response_code(404);
+        exit;
+    }
 
-            $title = 'Réservation introuvable';
-            $message = $exception->getMessage();
+    private function salleIdDemandee(): ?int
+    {
+        $salleId = filter_var($_GET['salle_id'] ?? null, FILTER_VALIDATE_INT);
 
-            $this->render('error/404', [
-                'title' => $title,
-                'message' => $message,
-            ]);
-        }
+        return $salleId === false ? null : $salleId;
+    }
+
+    private function renderForm(
+        array $data,
+        array $errors = [],
+        ?string $globalError = null
+    ): void {
+        $this->render('reservation/form', [
+            'salles' => array_filter(
+                $this->salleRepository->findAll(),
+                static fn ($salle): bool => $salle->active
+            ),
+            'data' => $data,
+            'errors' => $errors,
+            'globalError' => $globalError,
+        ]);
     }
 
     private function render(string $view, array $data = []): void

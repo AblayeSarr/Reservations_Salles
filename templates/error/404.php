@@ -1,4 +1,3 @@
-
 <?php
 
 $title = '404 — Page introuvable';

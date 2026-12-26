@@ -113,26 +113,24 @@ Cette vérification permet d'exécuter plusieurs fois `database/seed.php` sans c
 
 ## Étape 5 — Validation
 
-### 1. Pourquoi valider les données avant de les utiliser ?
+### 1. Pourquoi séparer la validation syntaxique des règles métier ?
 
-La validation permet de vérifier que les données reçues respectent les règles attendues avant de les utiliser dans l'application.
-Elle permet d'éviter les données invalides, incomplètes ou mal typées et de réduire les risques d'erreurs lors du traitement ou de l'enregistrement en base de données.
+La validation syntaxique vérifie la forme des données : un email bien écrit, un motif de 5 à 255 caractères. Elle ne dépend que de la saisie.
+Les règles métier dépendent de l'état de l'application : salle active, créneau libre, date future.
+Les séparer permet de les tester et de les modifier indépendamment, et d'appliquer les mêmes règles métier si les données viennent d'une autre source qu'un formulaire.
 
-### 2. Pourquoi utiliser Respect\Validation ?
+### 2. Pourquoi créer une interface de validation ?
 
-Respect\Validation fournit des règles de validation déjà prêtes à l'emploi.
-Cela évite de réécrire manuellement les mêmes contrôles et permet d'avoir une validation plus claire, centralisée et facilement maintenable.
+`ValidatorInterface` garantit que tous les validateurs s'utilisent de la même façon et retournent un `ValidationResult`.
+On peut ainsi ajouter un validateur ou le remplacer par une doublure de test sans changer la manière de l'appeler.
 
-### 3. Pourquoi ne pas mettre toute la validation dans le contrôleur ?
+### 3. Pourquoi le validateur ne doit-il pas enregistrer les données ?
 
-Mettre toute la validation dans le contrôleur rendrait celui-ci trop volumineux et mélangerait plusieurs responsabilités.
-Une classe dédiée comme `SalleValidator` ou `ReservationValidator` permet de séparer la validation du traitement HTTP et de rendre le code plus facile à tester et à maintenir.
+Sa seule responsabilité est de dire si les données sont correctes. S'il les enregistrait, il dépendrait de la base, serait plus difficile à tester, et une réservation pourrait être créée avant la vérification des règles métier.
 
-### 4. Quelle différence existe entre validation et règle métier ?
+### 4. Comment retourner plusieurs erreurs en une seule fois ?
 
-La validation vérifie principalement que les données reçues respectent un format ou une contrainte attendue.
-Une règle métier concerne le comportement fonctionnel de l'application.
-Par exemple, vérifier qu'un email est valide relève de la validation, tandis que vérifier qu'une salle n'est pas déjà réservée sur le même créneau relève d'une règle métier.
+Le validateur parcourt tous les champs sans s'arrêter à la première erreur. Il range chaque message dans un tableau indexé par le nom du champ, puis retourne ce tableau dans `ValidationResult`. Le formulaire affiche alors chaque erreur près du champ concerné.
 
 ## Étape 6 — DTO
 

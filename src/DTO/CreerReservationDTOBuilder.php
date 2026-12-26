@@ -5,6 +5,7 @@ namespace App\DTO;
 class CreerReservationDTOBuilder
 {
     private int $salleId;
+    private ?int $utilisateurId = null;
     private string $responsable;
     private string $email;
     private string $motif;
@@ -14,42 +15,42 @@ class CreerReservationDTOBuilder
     public function salleId(int $salleId): self
     {
         $this->salleId = $salleId;
+        return $this;
+    }
 
+    public function utilisateurId(?int $utilisateurId): self
+    {
+        $this->utilisateurId = $utilisateurId;
         return $this;
     }
 
     public function responsable(string $responsable): self
     {
         $this->responsable = $responsable;
-
         return $this;
     }
 
     public function email(string $email): self
     {
         $this->email = $email;
-
         return $this;
     }
 
     public function motif(string $motif): self
     {
         $this->motif = $motif;
-
         return $this;
     }
 
     public function dateDebut(\DateTimeImmutable $dateDebut): self
     {
         $this->dateDebut = $dateDebut;
-
         return $this;
     }
 
     public function dateFin(\DateTimeImmutable $dateFin): self
     {
         $this->dateFin = $dateFin;
-
         return $this;
     }
 
@@ -61,7 +62,8 @@ class CreerReservationDTOBuilder
             $this->email,
             $this->motif,
             $this->dateDebut,
-            $this->dateFin
+            $this->dateFin,
+            $this->utilisateurId
         );
     }
 }

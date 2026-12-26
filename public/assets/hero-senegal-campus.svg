@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="Campus universitaire sénégalais avec amphithéâtre et planification de réservation">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0%" stop-color="#eef7f4"/>
+      <stop offset="100%" stop-color="#d9ece7"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f4e3a8"/>
+      <stop offset="100%" stop-color="#e9cf7a" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="b1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7fbfa"/>
+      <stop offset="100%" stop-color="#dcebe7"/>
+    </linearGradient>
+    <linearGradient id="b2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#edf5f3"/>
+      <stop offset="100%" stop-color="#cfdedd"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2a7f6d"/>
+      <stop offset="100%" stop-color="#1f6a5a"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#1f7a6a" stroke-opacity="0.06"/>
+    </pattern>
+    <filter id="soft" x="-5%" y="-10%" width="110%" height="130%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#163a35" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- background -->
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1180" cy="170" r="150" fill="url(#sun)"/>
+  <path d="M0 620 C180 590, 320 640, 520 610 C760 575, 980 630, 1220 600 C1380 580, 1500 590, 1600 575 L1600 900 L0 900 Z" fill="#cfe3db" opacity="0.9"/>
+  <path d="M0 700 C220 680, 360 720, 560 700 C820 670, 1040 730, 1280 700 C1420 684, 1510 690, 1600 682 L1600 900 L0 900 Z" fill="#bfd7cc"/>
+
+  <!-- distant campus buildings (Senegal university feel) -->
+  <g opacity="0.75">
+    <rect x="170" y="360" width="260" height="180" rx="8" fill="url(#b2)" stroke="#b8cdc7"/>
+    <rect x="205" y="395" width="34" height="48" rx="4" fill="#d7e8e3"/>
+    <rect x="255" y="395" width="34" height="48" rx="4" fill="#d7e8e3"/>
+    <rect x="305" y="395" width="34" height="48" rx="4" fill="#d7e8e3"/>
+    <rect x="355" y="395" width="34" height="48" rx="4" fill="#d7e8e3"/>
+    <rect x="255" y="470" width="90" height="70" rx="6" fill="#c9dbd6"/>
+    <path d="M150 360 L300 280 L450 360 Z" fill="#d8e8e4" stroke="#b8cdc7"/>
+    <rect x="520" y="330" width="170" height="210" rx="8" fill="url(#b1)" stroke="#b8cdc7"/>
+    <rect x="545" y="360" width="24" height="34" rx="3" fill="#d9e9e4"/>
+    <rect x="580" y="360" width="24" height="34" rx="3" fill="#d9e9e4"/>
+    <rect x="615" y="360" width="24" height="34" rx="3" fill="#d9e9e4"/>
+    <rect x="545" y="410" width="24" height="34" rx="3" fill="#d9e9e4"/>
+    <rect x="580" y="410" width="24" height="34" rx="3" fill="#d9e9e4"/>
+    <rect x="615" y="410" width="24" height="34" rx="3" fill="#d9e9e4"/>
+    <rect x="545" y="460" width="24" height="34" rx="3" fill="#d9e9e4"/>
+    <rect x="580" y="460" width="24" height="34" rx="3" fill="#d9e9e4"/>
+    <rect x="615" y="460" width="24" height="34" rx="3" fill="#d9e9e4"/>
+    <rect x="585" y="500" width="40" height="40" rx="4" fill="#c9dbd6"/>
+    <path d="M505 330 L605 270 L705 330 Z" fill="#e5efec" stroke="#b8cdc7"/>
+  </g>
+
+  <!-- palm / trees -->
+  <g fill="#6ea691" opacity="0.65">
+    <path d="M110 540c30-60 55-70 70-72-18 20-30 45-40 80 28-42 58-66 86-74-30 28-52 60-66 98 36-35 70-52 96-56-40 34-66 72-76 112-8-40-30-72-70-88z"/>
+    <rect x="170" y="560" width="14" height="120" rx="7" fill="#9a8b74"/>
+    <path d="M1370 560c24-48 45-56 58-58-14 16-24 36-32 64 22-34 46-53 68-60-24 22-41 48-52 78 28-28 56-42 76-45-32 27-53 58-61 90-6-32-24-58-57-69z"/>
+    <rect x="1418" y="575" width="12" height="100" rx="6" fill="#9a8b74"/>
+  </g>
+
+  <!-- main amphitheatre / room block -->
+  <g filter="url(#soft)">
+    <path d="M760 300 L1215 300 L1320 390 L1320 700 L760 700 Z" fill="url(#b1)" stroke="#b7cbc7" stroke-width="2"/>
+    <path d="M1215 300 L1320 390 L1215 390 Z" fill="#d9e8e4" stroke="#b7cbc7" stroke-width="2"/>
+    <rect x="805" y="350" width="370" height="300" rx="10" fill="#f8fcfb" stroke="#cbdbd7"/>
+    <!-- rows / amphitheatre seats -->
+    <g fill="#d7e7e2">
+      <rect x="840" y="585" width="300" height="16" rx="4"/>
+      <rect x="855" y="558" width="270" height="16" rx="4"/>
+      <rect x="870" y="531" width="240" height="16" rx="4"/>
+      <rect x="885" y="504" width="210" height="16" rx="4"/>
+      <rect x="900" y="477" width="180" height="16" rx="4"/>
+      <rect x="915" y="450" width="150" height="16" rx="4"/>
+    </g>
+    <!-- board/screen -->
+    <rect x="930" y="380" width="120" height="52" rx="6" fill="#2f6f63"/>
+    <rect x="935" y="385" width="110" height="42" rx="4" fill="#3c8577"/>
+    <path d="M955 412h30m10-10 10 10 18-20" stroke="#dff3ec" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <!-- podium -->
+    <path d="M975 610h70l10 35h-90z" fill="#c8d9d5"/>
+    <!-- side windows -->
+    <g fill="#dcebe7" stroke="#bfd2cd">
+      <rect x="1245" y="430" width="45" height="60" rx="5"/>
+      <rect x="1245" y="510" width="45" height="60" rx="5"/>
+      <rect x="1245" y="590" width="45" height="60" rx="5"/>
+    </g>
+    <!-- entrance -->
+    <rect x="1085" y="585" width="75" height="115" rx="8" fill="#c7d9d4" stroke="#b6cac6"/>
+    <circle cx="1146" cy="645" r="3" fill="#7ea89d"/>
+    <text x="1040" y="680" font-family="Georgia, 'Times New Roman', serif" font-size="20" fill="#55756d" font-weight="700">AMPHITHÉÂTRE</text>
+    <rect x="805" y="660" width="170" height="30" rx="6" fill="#eef6f3" stroke="#cfe0db"/>
+    <text x="820" y="680" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#5a7a72" font-weight="700">CAMPUS UNIVERSITAIRE · SÉNÉGAL</text>
+  </g>
+
+  <!-- scheduling overlay card (app concept) -->
+  <g filter="url(#soft)">
+    <rect x="935" y="150" width="360" height="210" rx="22" fill="#ffffff" fill-opacity="0.92" stroke="#d6e4e1"/>
+    <rect x="935" y="150" width="360" height="54" rx="22" fill="#f7fbfa"/>
+    <rect x="935" y="188" width="360" height="16" fill="#f7fbfa"/>
+    <circle cx="962" cy="177" r="6" fill="#33b27b"/>
+    <text x="980" y="182" font-family="Arial, Helvetica, sans-serif" font-size="16" fill="#607487" font-weight="700">Planification des réservations</text>
+    <g font-family="Arial, Helvetica, sans-serif">
+      <rect x="960" y="225" width="135" height="44" rx="10" fill="#eef8f5" stroke="#d7e9e4"/>
+      <text x="977" y="244" font-size="12" fill="#6a7d8f" font-weight="700">SALLE</text>
+      <text x="977" y="261" font-size="15" fill="#1f4f48" font-weight="700">Amphi A</text>
+      <rect x="1108" y="225" width="162" height="44" rx="10" fill="#fff8e7" stroke="#efe2b8"/>
+      <text x="1125" y="244" font-size="12" fill="#8a7a52" font-weight="700">CRÉNEAU</text>
+      <text x="1125" y="261" font-size="15" fill="#6f5a1d" font-weight="700">08:00 - 10:00</text>
+      <rect x="960" y="282" width="310" height="48" rx="12" fill="#f7faf9" stroke="#e3ecea"/>
+      <circle cx="984" cy="306" r="12" fill="#e7f3ef" stroke="#cfe2dc"/>
+      <path d="m979 306 3 3 7-7" fill="none" stroke="#1f7a6a" stroke-width="2" stroke-linecap="round"/>
+      <text x="1006" y="302" font-size="14" fill="#223245" font-weight="700">Réservation confirmée</text>
+      <text x="1006" y="320" font-size="12" fill="#6a7d8f">Sans conflit d'horaire</text>
+    </g>
+  </g>
+
+  <!-- foreground lawn -->
+  <path d="M0 760 C220 740, 380 770, 610 752 C900 728, 1120 778, 1360 752 C1475 740, 1540 744, 1600 738 L1600 900 L0 900 Z" fill="#8fbea6" fill-opacity="0.35"/>
+
+  <!-- subtle grid overlay right side -->
+  <rect x="860" y="120" width="700" height="520" fill="url(#grid)" opacity="0.55"/>
+</svg>

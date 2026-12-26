@@ -12,12 +12,13 @@ class ReservationFactory implements ReservationFactoryInterface
         $reservation = new Reservation();
 
         $reservation->salle_id = $dto->getSalleId();
+        $reservation->utilisateur_id = $dto->getUtilisateurId();
         $reservation->responsable = $dto->getResponsable();
         $reservation->email = $dto->getEmail();
         $reservation->motif = $dto->getMotif();
         $reservation->date_debut = $dto->getDateDebut();
         $reservation->date_fin = $dto->getDateFin();
-        $reservation->statut = 'confirmée';
+        $reservation->statut = Reservation::STATUT_CONFIRMEE;
 
         return $reservation;
     }

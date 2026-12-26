@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\DTO\PageResultat;
 use App\Model\Salle;
 use App\Repository\SalleRepositoryInterface;
 
@@ -12,15 +13,21 @@ class FakeSalleRepository implements SalleRepositoryInterface
         return [];
     }
 
+    public function paginate(int $page, int $parPage): PageResultat
+    {
+        return new PageResultat([], 0, $page, $parPage);
+    }
+
     public function findById(int $id): ?Salle
     {
-        if ($id !== 2) {
+        // 2 : salle active, 5 : salle inactive, autre : salle inexistante.
+        if (!in_array($id, [2, 5], true)) {
             return null;
         }
 
         $salle = new Salle();
-        $salle->id = 2;
-        $salle->active = true;
+        $salle->id = $id;
+        $salle->active = $id === 2;
 
         return $salle;
     }

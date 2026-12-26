@@ -1,8 +1,9 @@
 FROM php:8.3-cli
 
 RUN apt-get update \
-    && apt-get install -y unzip \
-    && docker-php-ext-install pdo_mysql
+    && apt-get install -y --no-install-recommends unzip curl \
+    && docker-php-ext-install pdo_mysql \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -10,9 +11,20 @@ WORKDIR /var/www/html
 
 COPY composer.json composer.lock ./
 
-RUN composer install --no-interaction --prefer-dist
+RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader \
+    && rm -rf /root/.composer/cache
 
 COPY . .
 
-EXPOSE 10000
-CMD ["sh", "-c", "php -S 0.0.0.0:${PORT:-10000} -t public"]
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+RUN mkdir -p public/assets/salles && chmod 0775 public/assets/salles
+
+ENV PORT=8000
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -fsS "http://127.0.0.1:${PORT}/health" || exit 1
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

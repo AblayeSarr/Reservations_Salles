@@ -9,6 +9,7 @@ class CreerSalleDTO
     private int $capacite;
     private string $type;
     private bool $active;
+    private ?string $image;
 
     public static function builder(): CreerSalleDTOBuilder
     {
@@ -20,13 +21,15 @@ class CreerSalleDTO
         string $batiment,
         int $capacite,
         string $type,
-        bool $active
+        bool $active,
+        ?string $image = null
     ) {
         $this->nom = $nom;
         $this->batiment = $batiment;
         $this->capacite = $capacite;
         $this->type = $type;
         $this->active = $active;
+        $this->image = $image;
     }
 
     public function getNom(): string
@@ -52,5 +55,10 @@ class CreerSalleDTO
     public function isActive(): bool
     {
         return $this->active;
+    }
+
+    public function getImage(): ?string
+    {
+        return $this->image;
     }
 }

@@ -1,0 +1,40 @@
+# Fly.io : https://fly.io/docs/reference/configuration/
+# 1) fly launch --no-deploy  (ou fly deploy directement)
+# 2) fly volumes create uploads --size 1 --region cdg
+# 3) fly secrets set DB_HOST=... DB_DATABASE=... DB_USERNAME=... DB_PASSWORD=...
+# 4) fly deploy
+app = "reservation-salles"
+primary_region = "cdg"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  APP_ENV = "production"
+  APP_DEBUG = "false"
+  RESPONSE_FORMAT = "html"
+  PORT = "8000"
+  DB_DRIVER = "mysql"
+
+[[services]]
+  internal_port = 8000
+  protocol = "tcp"
+
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+  [[services.http_checks]]
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "15s"
+    method = "GET"
+    path = "/health"
+
+[[mounts]]
+  source = "uploads"
+  destination = "/var/www/html/public/assets/salles"

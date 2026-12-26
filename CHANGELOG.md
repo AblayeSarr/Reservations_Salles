@@ -6,6 +6,38 @@ Toutes les modifications importantes du projet **ReservationSalles** sont docume
 
 ## [Unreleased]
 
+### Ajouté
+
+* Bonus : authentification, rôle administrateur, protection CSRF, middlewares et pagination des listes.
+* Table `utilisateurs` et script `database/creer_utilisateur.php`.
+* `database/migrate.php`, relançable sans erreur (remplace `config/migrate.php`, dont le chemin était incorrect).
+* `src/View/ViewRenderer` pour le rendu des templates.
+* Filtrage des réservations par salle dans le repository.
+* Messages de validation en français.
+* Tests : dates incorrectes, erreurs multiples, durée de quatre heures, créneau voisin ou annulé, réservation inconnue.
+* `ARCHITECTURE.md` : analyse complète des notions demandées.
+
+### Modifié
+
+* Handlers de routes au format `[Controller::class, 'action']`.
+* Les tests d'intégration utilisent SQLite en mémoire et non plus la base MySQL.
+* Diagramme de classes complété.
+
+### Corrigé
+
+* Le formulaire de modification d'une salle envoyait vers `/salles/0/edit`.
+* Une réservation inconnue renvoyait 500 au lieu de 404.
+* Les dates incorrectes étaient acceptées par le validateur.
+* Le responsable était limité à 100 caractères au lieu de 120.
+* Une capacité comme `12abc` était acceptée.
+* Le test « salle inactive » vérifiait en réalité une salle inexistante.
+* Les variables d'environnement du système sont prises en compte en priorité.
+* Docker : l'application se connecte au service `db`.
+
+---
+
+## [v1.0.0] - Version finale
+
 ### Modifié
 
 * Finalisation de l'interface web.

@@ -1,809 +1,368 @@
 # Architecture du projet ReservationSalles
 
-## 1. Présentation
+Ce document présente l'organisation du projet, justifie les choix effectués et analyse les notions d'architecture utilisées. Pour chaque notion : classes concernées, rôle, avantage, limite ou risque, extrait du projet.
 
-**ReservationSalles** est une application web permettant de gérer des salles et leurs réservations.
-
-L'application permet notamment :
-
-* de consulter les salles ;
-* de créer et gérer des salles ;
-* de consulter les réservations ;
-* de créer une réservation ;
-* d'annuler une réservation ;
-* de vérifier la disponibilité d'une salle ;
-* de valider les données saisies ;
-* d'afficher des messages de succès ou d'erreur ;
-* de gérer les erreurs et exceptions de manière centralisée.
-
-Le projet est développé en PHP et suit une architecture organisée en couches afin de séparer les responsabilités.
-
----
-
-# 2. Organisation générale du projet
-
-L'organisation principale du projet est la suivante :
+## 1. Vue d'ensemble
 
 ```text
-ReservationSalles/
-│
-├── config/
-│   ├── container.php
-│   └── database.php
-│
-├── database/
-│   ├── migrations/
-│   │   ├── 001_create_salles_table.php
-│   │   └── 002_create_reservations_table.php
-│   └── seed.php
-│
-├── public/
-│   ├── index.php
-│   └── assets/
-│       └── style.css
-│
-├── routes/
-│   └── web.php
-│
-├── src/
-│   ├── Application.php
-│   │
-│   ├── Controller/
-│   │   ├── HomeController.php
-│   │   ├── ReservationController.php
-│   │   └── SalleController.php
-│   │
-│   ├── DTO/
-│   │   ├── CreerReservationDTO.php
-│   │   ├── CreerReservationDTOBuilder.php
-│   │   ├── CreerSalleDTO.php
-│   │   └── CreerSalleDTOBuilder.php
-│   │
-│   ├── Exception/
-│   │   ├── ReservationIntrouvableException.php
-│   │   └── SalleIndisponibleException.php
-│   │
-│   ├── Factory/
-│   │   ├── ReservationFactory.php
-│   │   └── ReservationFactoryInterface.php
-│   │
-│   ├── Model/
-│   │   ├── Reservation.php
-│   │   └── Salle.php
-│   │
-│   ├── Repository/
-│   │   ├── ReservationRepository.php
-│   │   ├── ReservationRepositoryInterface.php
-│   │   ├── SalleRepository.php
-│   │   └── SalleRepositoryInterface.php
-│   │
-│   ├── Service/
-│   │   ├── AnnulerReservationService.php
-│   │   ├── CreerReservationService.php
-│   │   └── ReservationService.php
-│   │
-│   └── Validation/
-│       ├── ReservationValidator.php
-│       ├── SalleValidator.php
-│       ├── ValidationResult.php
-│       └── ValidatorInterface.php
-│
-├── templates/
-│   ├── error/
-│   ├── layout/
-│   ├── reservation/
-│   └── salle/
-│
-└── tests/
-    ├── Integration/
-    └── Unit/
+Navigateur → public/index.php → Application → FastRoute → Contrôleur
+Contrôleur → Validateur → DTO → Service → Repository → Eloquent → MySQL
+Contrôleur → ResponseStrategy → ViewRenderer → templates/ → réponse HTTP
 ```
 
-Cette organisation permet de séparer les responsabilités et de limiter les dépendances entre les différentes parties de l'application.
+PHP-DI construit tous ces objets à partir de `config/container.php`.
 
----
+## 2. Justification de l'arborescence
 
-# 3. Architecture MVC
+| Dossier | Contenu | Pourquoi le séparer |
+| --- | --- | --- |
+| `config/` | Environnement, connexion, conteneur | Seul endroit qui lit l'environnement ; aucune classe de `src/` n'appelle `getenv()` |
+| `database/` | Migrations, `migrate.php`, `seed.php` | Le schéma évolue indépendamment du code applicatif |
+| `public/` | `index.php` et CSS | Seul dossier exposé par le serveur web : le code et `.env` restent inaccessibles |
+| `routes/` | Table des routes | Les URL se lisent en un seul endroit, sans logique |
+| `src/Controller/` | Traduction HTTP ↔ application | Ne contient ni requête ORM ni règle de disponibilité |
+| `src/DTO/` | Données typées | Les services ne reçoivent jamais `$_POST` |
+| `src/Exception/` | Échecs métier nommés | Distingue un refus métier d'une panne |
+| `src/Factory/` | Construction du modèle `Reservation` | Le service ignore comment le modèle est rempli |
+| `src/Middleware/` | Contrôles exécutés avant l'action | L'accès et le CSRF sont vérifiés une seule fois, hors des contrôleurs |
+| `src/Model/` | Modèles Eloquent | Correspondance objet ↔ table |
+| `src/Repository/` | Accès aux données | Isole Eloquent derrière des interfaces |
+| `src/Response/` | Choix du format HTML ou JSON | Le contrôleur ne dépend pas du format |
+| `src/Security/` | Session de connexion et jeton CSRF | Isole la manipulation de la session liée à la sécurité |
+| `src/Service/` | Règles métier | Testables sans HTTP ni MySQL |
+| `src/Validation/` | Contrôles de forme | Réutilisables et testables seuls |
+| `src/View/` | Rendu des templates | Un seul endroit inclut les fichiers PHP de vue |
+| `templates/` | HTML | Présentation uniquement |
+| `tests/` | `Unit/` et `Integration/` | Les tests rapides sont séparés de ceux qui utilisent une base |
 
-L'application suit le principe **MVC (Model - View - Controller)**.
+## 3. Modèle de données
 
-## 3.1 Model
+Diagramme : `docs/class-diagram.png` (source : `docs/class-diagram.puml`).
 
-Les modèles représentent les données et les concepts métier principaux de l'application.
-
-Ils se trouvent dans :
+Une `Salle` possède zéro ou plusieurs `Reservation` ; une `Reservation` appartient à une seule `Salle`. L'association devient la clé étrangère `reservations.salle_id`.
 
 ```text
-src/Model/
+salles(id, nom, batiment, capacite, type, active, created_at, updated_at)
+utilisateurs(id, nom, email, mot_de_passe, role, created_at, updated_at)
+reservations(id, #salle_id, responsable, email, motif, date_debut, date_fin, statut, created_at, updated_at)
 ```
 
-On y trouve notamment :
+## 4. Validation de forme et règles métier
 
-* `Salle.php`
-* `Reservation.php`
+| Contrôle | Emplacement |
+| --- | --- |
+| Champs obligatoires, longueurs, email, format des dates | `ReservationValidator` |
+| Salle existante et active | `CreerReservationService` |
+| Début avant fin, quatre heures maximum, début dans le futur | `CreerReservationService` |
+| Absence de chevauchement | Décision dans `CreerReservationService`, recherche dans `ReservationRepository` |
 
-Le modèle `Salle` représente une salle disponible dans l'application.
+# Analyse des notions
 
-Le modèle `Reservation` représente une réservation associée à une salle.
+## 1. MVC
 
-Les modèles ne sont pas responsables de l'affichage HTML.
+* **Classes concernées :** `Salle`, `Reservation` (modèles) ; `templates/`, `ViewRenderer` (vues) ; `SalleController`, `ReservationController`, `HomeController` (contrôleurs).
+* **Rôle :** Séparer les données, leur affichage et le traitement de la requête.
+* **Avantage :** Une page peut changer d'apparence sans toucher aux règles de réservation.
+* **Limite ou risque :** MVC ne dit pas où placer les règles métier. Sans couche service, elles finissent dans les contrôleurs.
 
----
+Extrait de `src/Controller/SalleController.php` :
 
-## 3.2 View
+```php
+public function index(): void
+{
+    $page = filter_var($_GET['page'] ?? null, FILTER_VALIDATE_INT) ?: 1;
 
-Les vues correspondent aux fichiers HTML/PHP utilisés pour présenter les données à l'utilisateur.
-
-Elles se trouvent dans :
-
-```text
-templates/
+    $this->render('salle/index', [
+        'pagination' => $this->salleRepository->paginate($page, self::PAR_PAGE),
+    ]);
+}
 ```
 
-Les vues sont organisées par fonctionnalité :
+## 2. Front Controller
 
-```text
-templates/
-├── home.php
-├── reservation/
-│   ├── form.php
-│   ├── index.php
-│   └── show.php
-├── salle/
-│   ├── form.php
-│   ├── index.php
-│   └── show.php
-└── error/
-    ├── 404.php
-    ├── 405.php
-    └── 500.php
+* **Classes concernées :** `public/index.php`, `Application`.
+* **Rôle :** Faire passer toutes les requêtes par un unique point d'entrée.
+* **Avantage :** Session, conteneur et gestion des erreurs sont initialisés une seule fois.
+* **Limite ou risque :** Une erreur dans ce fichier rend tout le site indisponible ; il doit donc rester très court.
+
+Extrait de `public/index.php` :
+
+```php
+$container = $builder->build();
+$application = $container->get(Application::class);
+$application->run();
 ```
 
-Les vues sont responsables de la présentation des informations.
+## 3. Router
 
-Le CSS principal se trouve dans :
+* **Classes concernées :** `routes/web.php`, `FastRoute\Dispatcher`, `Application`.
+* **Rôle :** Associer une méthode et un chemin HTTP à un handler. `Application` interprète ensuite le résultat : 404, 405 avec `Allow`, ou exécution.
+* **Avantage :** Les URL sont déclaratives et `{id:\d+}` écarte d'emblée les identifiants non numériques.
+* **Limite ou risque :** Le nom de la méthode est une chaîne : une faute de frappe n'apparaît qu'à l'exécution.
 
-```text
-public/assets/style.css
+Extrait de `routes/web.php` :
+
+```php
+$r->addRoute('GET', '/reservations/{id:\d+}', [ReservationController::class, 'show']);
 ```
 
----
+## 4. Validator
 
-## 3.3 Controller
+* **Classes concernées :** `ValidatorInterface`, `SalleValidator`, `ReservationValidator`, `ValidationResult`.
+* **Rôle :** Contrôler la forme des données HTTP avec Respect\Validation et retourner toutes les erreurs, champ par champ.
+* **Avantage :** Le formulaire affiche toutes les erreurs en une fois, et aucune donnée brute n'atteint les services.
+* **Limite ou risque :** Des données bien formées peuvent rester refusées par le métier : la validation ne remplace pas le service.
 
-Les contrôleurs reçoivent les requêtes HTTP et coordonnent les différentes couches nécessaires pour produire une réponse.
+Extrait de `src/Validation/ReservationValidator.php` :
 
-Ils se trouvent dans :
-
-```text
-src/Controller/
+```php
+'responsable' => v::stringType()->length(2, 120),
+'email' => v::stringType()->email()->length(null, 255),
+'motif' => v::stringType()->length(5, 255),
 ```
 
-Les principaux contrôleurs sont :
+## 5. DTO
 
-* `HomeController`
-* `SalleController`
-* `ReservationController`
+* **Classes concernées :** `CreerSalleDTO`, `CreerReservationDTO` et leurs builders.
+* **Rôle :** Transporter des données validées et typées entre le contrôleur et le service.
+* **Avantage :** Le service reçoit des `int` et des `DateTimeImmutable`, jamais un tableau au contenu incertain.
+* **Limite ou risque :** Chaque nouveau champ doit être ajouté au DTO, au builder et au modèle.
 
-Le contrôleur ne doit pas contenir toute la logique métier.
+Extrait de `src/Controller/ReservationController.php` :
 
-Il délègue les opérations aux services, validateurs et repositories appropriés.
-
----
-
-# 4. Front Controller
-
-Le projet utilise le principe du **Front Controller**.
-
-Le point d'entrée HTTP principal de l'application est :
-
-```text
-public/index.php
+```php
+$dto = CreerReservationDTO::builder()
+    ->salleId($validatedData['salle_id'])
+    ->responsable($validatedData['responsable'])
+    // ...
+    ->dateDebut(new \DateTimeImmutable($validatedData['date_debut']))
 ```
 
-Toutes les requêtes web passent par ce point d'entrée.
+## 6. ORM
 
-Le Front Controller permet notamment :
+* **Classes concernées :** `Capsule\Manager` (`config/database.php`), `Salle`, `Reservation`.
+* **Rôle :** Faire correspondre les tables à des objets PHP et générer le SQL.
+* **Avantage :** Requêtes préparées, conversions de types et relations sont fournies par la bibliothèque.
+* **Limite ou risque :** Il peut masquer des requêtes répétées (problème N+1). Ici, `with('salle')` charge les salles en une seule requête supplémentaire.
 
-* d'initialiser l'application ;
-* de charger les dépendances ;
-* de charger les routes ;
-* de centraliser le traitement des requêtes ;
-* de gérer les erreurs globales.
+Extrait de `src/Repository/ReservationRepository.php` :
 
-Cette approche évite d'avoir plusieurs points d'entrée PHP indépendants pour chaque fonctionnalité.
-
----
-
-# 5. Router
-
-Les routes sont regroupées dans :
-
-```text
-routes/web.php
+```php
+$query = Reservation::query()
+    ->with('salle')
+    ->orderByDesc('date_debut');
 ```
 
-Le routeur associe une URL et une méthode HTTP à une action d'un contrôleur.
+## 7. Active Record
 
-Le principe est notamment de permettre une séparation entre :
+* **Classes concernées :** `Salle`, `Reservation` (héritent de `Model`).
+* **Rôle :** Un objet représente une ligne et sait se lire et s'enregistrer lui-même.
+* **Avantage :** Très peu de code pour les opérations courantes.
+* **Limite ou risque :** Le modèle est lié à la base, et `save()` est accessible partout. Dans ce projet, seuls les repositories l'appellent.
 
-```text
-Requête HTTP
-      ↓
-Route
-      ↓
-Controller
-      ↓
-Service
-      ↓
-Repository
-      ↓
-Base de données
+Extrait de `src/Model/Salle.php` :
+
+```php
+public function reservations(): HasMany
+{
+    return $this->hasMany(Reservation::class);
+}
 ```
 
-Le routage permet donc de déterminer quel contrôleur doit traiter chaque requête.
+## 8. Repository
 
----
+* **Classes concernées :** `SalleRepositoryInterface`, `ReservationRepositoryInterface` et leurs implémentations Eloquent `SalleRepository`, `ReservationRepository`.
+* **Rôle :** Regrouper les accès aux données derrière un contrat.
+* **Avantage :** Les tests unitaires remplacent MySQL par `FakeReservationRepository`.
+* **Limite ou risque :** C'est une couche de plus au-dessus d'Eloquent, discutable pour un très petit projet. L'abstraction est partielle, car les méthodes retournent des modèles Eloquent.
 
-# 6. DTO
+Extrait de `src/Repository/ReservationRepository.php` :
 
-Le projet utilise des **DTO (Data Transfer Objects)** afin de transporter les données nécessaires à certaines opérations.
-
-Les DTO se trouvent dans :
-
-```text
-src/DTO/
+```php
+return Reservation::query()
+    ->where('salle_id', $salleId)
+    ->where('statut', Reservation::STATUT_CONFIRMEE)
+    ->where('date_debut', '<', $dateFin)
+    ->where('date_fin', '>', $dateDebut)
+    ->first();
 ```
 
-Exemples :
+## 9. Service
 
-```text
-CreerSalleDTO.php
-CreerReservationDTO.php
+* **Classes concernées :** `CreerReservationService`, `AnnulerReservationService`.
+* **Rôle :** Exécuter un cas d'utilisation en appliquant les règles métier.
+* **Avantage :** Les règles sont au même endroit, indépendantes de HTTP, et testées sans base.
+* **Limite ou risque :** La recherche de conflit et l'enregistrement sont deux étapes distinctes : deux requêtes strictement simultanées pourraient passer toutes les deux. Une transaction avec verrou corrigerait ce cas (bonus non réalisé).
+
+Extrait de `src/Service/CreerReservationService.php` :
+
+```php
+if ($reservationExistante !== null) {
+    throw new SalleIndisponibleException(
+        'La salle est indisponible pendant cette période.'
+    );
+}
 ```
 
-Des builders sont également utilisés :
+## 10. Injection par constructeur
 
-```text
-CreerSalleDTOBuilder.php
-CreerReservationDTOBuilder.php
+* **Classes concernées :** Tous les contrôleurs et services, `Application`, `HtmlResponseStrategy`.
+* **Rôle :** Recevoir ses dépendances au lieu de les créer.
+* **Avantage :** Les besoins d'une classe se lisent dans sa signature et se remplacent dans les tests.
+* **Limite ou risque :** Un constructeur qui s'allonge signale une classe trop chargée : `ReservationController` en reçoit déjà sept.
+
+Extrait de `src/Service/CreerReservationService.php` :
+
+```php
+public function __construct(
+    private SalleRepositoryInterface $salleRepository,
+    private ReservationRepositoryInterface $reservationRepository,
+    private ReservationFactoryInterface $reservationFactory
+) {
+}
 ```
 
-Le DTO permet de ne pas transmettre directement toutes les données brutes de la requête aux différentes couches de l'application.
+## 11. Conteneur d'injection
 
-Le flux est donc notamment :
+* **Classes concernées :** `config/container.php`, `DI\ContainerBuilder`.
+* **Rôle :** Construire le graphe d'objets à partir de définitions.
+* **Avantage :** Le câblage est centralisé ; changer d'implémentation se fait sur une ligne.
+* **Limite ou risque :** Transmis aux classes, il deviendrait un Service Locator qui cache les dépendances. `Application` ne reçoit donc qu'une fonction capable de résoudre un contrôleur.
 
-```text
-Requête HTTP
-      ↓
-DTO
-      ↓
-Validation
-      ↓
-Service
+Extrait de `config/container.php` :
+
+```php
+function (string $controllerClass) use ($container): object {
+    return $container->get($controllerClass);
+},
 ```
 
-Cela permet de mieux contrôler les données utilisées par la logique applicative.
+## 12. Autowiring
 
----
+* **Classes concernées :** Services, validateurs, repositories et contrôleurs déclarés avec `autowire()`.
+* **Rôle :** Laisser PHP-DI déduire les dépendances à partir des types du constructeur.
+* **Avantage :** Ajouter une dépendance typée ne demande aucune configuration.
+* **Limite ou risque :** Impossible de deviner une implémentation d'interface ou une valeur scalaire : il faut alors une définition explicite ou une factory.
 
-# 7. Validation
+Extrait de `config/container.php` :
 
-La validation est isolée dans une couche dédiée :
-
-```text
-src/Validation/
+```php
+SalleRepositoryInterface::class => autowire(SalleRepository::class),
+SalleValidator::class => autowire(SalleValidator::class),
 ```
 
-Les principaux validateurs sont :
+## 13. Inversion de contrôle
 
-* `SalleValidator`
-* `ReservationValidator`
+* **Classes concernées :** PHP-DI, `Application`, contrôleurs.
+* **Rôle :** Confier à l'infrastructure la création des objets et l'appel du code applicatif.
+* **Avantage :** Un contrôleur ne sait ni qui le crée ni quand il est appelé, ce qui réduit le couplage.
+* **Limite ou risque :** Le déroulement est moins visible : il faut connaître le conteneur et le routeur pour suivre une requête.
 
-Une interface commune est définie :
+Extrait de `src/Application.php` :
 
-```text
-ValidatorInterface
+```php
+$controller = ($this->controllerResolver)($controllerClass);
+
+$controller->$method(...array_map('intval', array_values($vars)));
 ```
 
-Le résultat de validation est représenté par :
+## 14. SOLID — S : responsabilité unique
 
-```text
-ValidationResult
+* **Classes concernées :** `ReservationValidator`, `CreerReservationService`, `ReservationRepository`, `ViewRenderer`.
+* **Rôle :** Donner à chaque classe une seule raison de changer.
+* **Avantage :** Modifier la durée maximale ne concerne que le service.
+* **Limite ou risque :** Poussé trop loin, le principe multiplie les petites classes. À l'inverse, `HomeController` calcule encore lui-même les statistiques du tableau de bord.
+
+Extrait de `src/Service/CreerReservationService.php` :
+
+```php
+private const DUREE_MAX_HEURES = 4;
 ```
 
-Cette séparation permet de ne pas mélanger les règles de validation avec les contrôleurs ou les repositories.
+## 15. SOLID — O : ouvert/fermé
 
-Par exemple :
+* **Classes concernées :** `ResponseStrategyInterface`, `HtmlResponseStrategy`, `JsonResponseStrategy`.
+* **Rôle :** Ajouter un comportement sans modifier le code qui l'utilise.
+* **Avantage :** Un nouveau format de réponse ne change aucun contrôleur.
+* **Limite ou risque :** Prévoir des extensions inutiles complique le code ; le conteneur doit tout de même déclarer la nouvelle stratégie.
 
-```text
-Données utilisateur
-        ↓
-Validator
-        ↓
-Données valides ?
-     ↙       ↘
-   Oui        Non
-    ↓          ↓
- Service    Erreurs
+Extrait de `config/container.php` :
+
+```php
+$strategies = [
+    'html' => $html,
+    'json' => $json,
+];
 ```
 
----
+## 16. SOLID — L : substitution de Liskov
 
-# 8. Repository
+* **Classes concernées :** `ReservationRepository` et `FakeReservationRepository`, `SalleRepository` et `FakeSalleRepository`.
+* **Rôle :** Pouvoir remplacer une implémentation par une autre sans casser l'appelant.
+* **Avantage :** Le service fonctionne à l'identique avec Eloquent ou avec une doublure.
+* **Limite ou risque :** PHP vérifie les signatures, pas le comportement : une doublure trop simple peut masquer un défaut. Les tests d'intégration complètent donc les tests unitaires.
 
-L'accès aux données est isolé dans la couche Repository :
+Extrait de `tests/Unit/CreerReservationServiceTest.php` :
 
-```text
-src/Repository/
+```php
+$service = new CreerReservationService(
+    new FakeSalleRepository(),
+    new FakeReservationRepository(),
+    new FakeReservationFactory()
+);
 ```
 
-On trouve notamment :
+## 17. SOLID — I : ségrégation des interfaces
 
-* `SalleRepository`
-* `ReservationRepository`
+* **Classes concernées :** `ValidatorInterface`, `SalleRepositoryInterface`, `ReservationRepositoryInterface`, `ReservationFactoryInterface`.
+* **Rôle :** Proposer de petits contrats ciblés plutôt qu'une interface générale.
+* **Avantage :** Une classe n'implémente que ce qui la concerne.
+* **Limite ou risque :** `ReservationRepositoryInterface` réunit lecture et écriture : `HomeController` dépend de méthodes d'écriture qu'il n'utilise pas.
 
-Des interfaces sont également définies :
+Extrait de `src/Validation/ValidatorInterface.php` :
 
-* `SalleRepositoryInterface`
-* `ReservationRepositoryInterface`
-
-Le rôle d'un repository est de centraliser les opérations d'accès aux données.
-
-Le service ne doit donc pas avoir à connaître directement les détails des requêtes SQL.
-
-Le principe est :
-
-```text
-Service
-   ↓
-Repository
-   ↓
-Base de données
+```php
+interface ValidatorInterface
+{
+    public function validate(array $data): ValidationResult;
+}
 ```
 
-Cela facilite notamment les tests unitaires grâce au remplacement du repository réel par un fake.
+## 18. SOLID — D : inversion des dépendances
 
----
+* **Classes concernées :** `CreerReservationService`, `AnnulerReservationService`, interfaces de repository.
+* **Rôle :** Faire dépendre le métier d'abstractions, et non de l'infrastructure.
+* **Avantage :** Changer la persistance ne modifie pas les services.
+* **Limite ou risque :** Une interface sans seconde implémentation est un coût ; ici, les doublures de test la justifient. Les services manipulent toutefois encore le modèle Eloquent `Reservation`.
 
-# 9. ORM et persistance
+Extrait de `src/Service/AnnulerReservationService.php` :
 
-Le projet utilise **Eloquent ORM** grâce au package `illuminate/database`.
-
-L'initialisation et la configuration d'Eloquent sont centralisées dans :
-
-```text
-config/database.php
+```php
+public function __construct(
+    private ReservationRepositoryInterface $reservationRepository
+) {
+}
 ```
 
-Cette configuration permet notamment de :
+# Bonus réalisés
 
-* charger les variables d'environnement ;
-* configurer la connexion à la base de données MySQL ;
-* initialiser Eloquent ;
-* rendre l'ORM disponible pour les modèles.
+## Authentification et rôles
 
-Les migrations se trouvent dans :
+* `AuthentifierUtilisateurService` vérifie le mot de passe, stocké haché avec `password_hash()`.
+* `Authentification` conserve la connexion en session et change l'identifiant de session à la connexion et à la déconnexion.
+* `AccesMiddleware` applique les niveaux déclarés dans `config/acces.php`. Le compte est relu en base à chaque contrôle, et une action non déclarée est réservée aux administrateurs.
+* **Limites :** pas de blocage après plusieurs échecs de connexion ; tout responsable connecté peut annuler n'importe quelle réservation.
 
-```text
-database/migrations/
-```
+## Protection CSRF
 
-Elles permettent notamment de créer les tables :
+Chaque formulaire POST contient un jeton secret lié à la session. `CsrfMiddleware` refuse la requête (403) si le jeton est absent ou faux. Un autre site ne peut donc pas agir au nom d'un utilisateur connecté.
 
-```text
-salles
-reservations
-```
+**Limite :** le format `RESPONSE_FORMAT=json` ne fournit pas le jeton ; il ne permet donc que la consultation.
 
-Les modèles du projet utilisent Eloquent pour représenter les données et effectuer les opérations de persistance.
+## Pagination
 
-Les repositories encapsulent l'accès aux données et limitent ainsi le couplage direct entre la logique applicative et Eloquent.
+Les repositories lisent uniquement la page demandée (`LIMIT` / `OFFSET`) et retournent un `PageResultat`. Le filtre par salle est conservé d'une page à l'autre et un numéro hors limites est ramené à une page existante.
 
-Cette organisation permet de conserver une séparation claire entre :
+## Middleware
 
-* la logique métier ;
-* la logique applicative ;
-* la logique de persistance ;
-* l'accès à la base de données.
-
-L'utilisation des repositories facilite également les tests, notamment grâce aux interfaces et aux faux repositories utilisés dans les tests unitaires.
-
-
-# 10. Services
-
-La logique applicative est regroupée dans :
-
-```text
-src/Service/
-```
-
-On trouve notamment :
-
-* `CreerReservationService`
-* `AnnulerReservationService`
-* `ReservationService`
-
-Les services orchestrent les opérations nécessaires à l'exécution d'un cas d'utilisation.
-
-Par exemple, la création d'une réservation peut suivre le principe :
-
-```text
-Controller
-    ↓
-DTO
-    ↓
-Validator
-    ↓
-Service
-    ↓
-Repository
-    ↓
-Base de données
-```
-
-Cette organisation évite de placer toute la logique métier dans les contrôleurs.
-
----
-
-# 11. Gestion des exceptions
-
-Les exceptions métier spécifiques sont regroupées dans :
-
-```text
-src/Exception/
-```
-
-Exemples :
-
-```text
-ReservationIntrouvableException
-SalleIndisponibleException
-```
-
-Elles permettent de représenter explicitement certaines situations métier.
-
-Par exemple :
-
-* une réservation demandée n'existe pas ;
-* une salle n'est pas disponible pour la période demandée.
-
-Les exceptions permettent ensuite au niveau applicatif de transformer ces erreurs en réponses adaptées à l'utilisateur.
-
-Les vues d'erreur sont notamment présentes dans :
-
-```text
-templates/error/
-```
-
-avec :
-
-* `404.php`
-* `405.php`
-* `500.php`
-
----
-
-# 12. Factory
-
-Le projet utilise une Factory pour la création des réservations :
-
-```text
-src/Factory/
-```
-
-Elle est accompagnée d'une interface :
-
-```text
-ReservationFactoryInterface
-```
-
-et d'une implémentation :
-
-```text
-ReservationFactory
-```
-
-La Factory centralise la création d'un objet `Reservation`.
-
-Cette approche permet de ne pas disperser la logique de construction de l'objet dans plusieurs contrôleurs ou services.
-
----
-
-# 13. Dependency Injection
-
-Le projet utilise la **Dependency Injection (DI)**.
-
-Les dépendances sont fournies aux objets au lieu d'être créées directement à l'intérieur de ceux-ci lorsque cela est pertinent.
-
-La configuration des dépendances est notamment regroupée dans :
-
-```text
-config/container.php
-```
-
-Par exemple, un service peut dépendre d'une interface de repository :
-
-```text
-Service
-   ↓
-ReservationRepositoryInterface
-```
-
-L'implémentation concrète peut alors être fournie par le conteneur.
-
-Cette approche permet de réduire le couplage entre les composants.
-
----
-
-# 14. Inversion of Control
-
-L'**Inversion of Control (IoC)** consiste à ne pas laisser chaque classe gérer elle-même la création de toutes ses dépendances.
-
-Dans ce projet, cette responsabilité est en partie confiée à la configuration du conteneur :
-
-```text
-config/container.php
-```
-
-Le principe est :
-
-```text
-Sans IoC :
-
-Service
- └── crée directement Repository
-
-Avec IoC :
-
-Container
- ├── crée Repository
- └── injecte Repository dans Service
-```
-
-Le service dépend ainsi d'une abstraction plutôt que de gérer lui-même la construction de ses dépendances.
-
----
-
-# 15. SOLID
-
-L'organisation du projet applique plusieurs principes **SOLID**.
-
-## 15.1 S — Single Responsibility Principle
-
-Chaque composant possède une responsabilité principale.
-
-Exemples :
-
-* Controller → traitement des requêtes et coordination ;
-* Validator → validation ;
-* DTO → transport des données ;
-* Service → logique applicative ;
-* Repository → accès aux données ;
-* Factory → création d'objets.
-
-Cela limite les classes qui font trop de choses différentes.
-
----
-
-## 15.2 O — Open/Closed Principle
-
-Les abstractions et interfaces permettent d'ajouter ou de modifier des implémentations sans modifier nécessairement les composants qui les utilisent.
-
-Par exemple :
-
-```text
-ReservationRepositoryInterface
-             ↑
-             │
-ReservationRepository
-```
-
-Le service dépend de l'interface plutôt que directement de l'implémentation.
-
----
-
-## 15.3 L — Liskov Substitution Principle
-
-Lorsqu'une classe implémente une interface, elle doit pouvoir être utilisée à la place de cette abstraction sans modifier le comportement attendu du composant client.
-
-Les interfaces de repository et de validation permettent notamment cette substitution.
-
----
-
-## 15.4 I — Interface Segregation Principle
-
-Les interfaces sont spécialisées selon les responsabilités.
-
-Par exemple :
-
-```text
-SalleRepositoryInterface
-ReservationRepositoryInterface
-ValidatorInterface
-ReservationFactoryInterface
-```
-
-Cela évite de créer une interface unique contenant des méthodes sans rapport entre elles.
-
----
-
-## 15.5 D — Dependency Inversion Principle
-
-Les couches supérieures dépendent d'abstractions plutôt que directement des détails d'implémentation.
-
-Par exemple :
-
-```text
-Service
-   ↓
-ReservationRepositoryInterface
-   ↓
-ReservationRepository
-```
-
-Le service ne dépend donc pas directement des détails de la classe concrète.
-
----
-
-# 16. Séparation des responsabilités
-
-Le flux global de l'application peut être représenté ainsi :
-
-```text
-                     UTILISATEUR
-                          │
-                          ▼
-                  public/index.php
-                   Front Controller
-                          │
-                          ▼
-                       Router
-                          │
-                          ▼
-                      Controller
-                          │
-                          ▼
-                         DTO
-                          │
-                          ▼
-                      Validator
-                          │
-                  ┌───────┴───────┐
-                  │               │
-                Erreur           OK
-                  │               │
-                  ▼               ▼
-                View            Service
-                                  │
-                                  ▼
-                              Repository
-                                  │
-                                  ▼
-                           Base de données
-```
-
-Les réponses sont ensuite retournées vers l'utilisateur :
-
-```text
-Base de données
-      ↓
-Repository
-      ↓
-Service
-      ↓
-Controller
-      ↓
-View
-      ↓
-Réponse HTTP
-```
-
----
-
-# 17. Tests
-
-Les tests sont organisés dans :
-
-```text
-tests/
-```
-
-avec deux catégories principales :
-
-```text
-tests/
-├── Unit/
-└── Integration/
-```
-
-Les tests unitaires permettent de tester les composants individuellement, notamment :
-
-* les validators ;
-* les services ;
-* les repositories simulés ;
-* les factories.
-
-Les tests d'intégration permettent de vérifier le fonctionnement de plusieurs composants ensemble.
-
-La suite finale du projet contient actuellement :
-
-```text
-17 tests
-25 assertions
-```
-
-et l'exécution de PHPUnit donne :
-
-```text
-OK (17 tests, 25 assertions)
-```
-
----
-
-# 18. Avantages de cette architecture
-
-Cette organisation apporte plusieurs avantages.
-
-### Maintenabilité
-
-Chaque responsabilité est localisée dans une couche précise.
-
-### Testabilité
-
-Les interfaces permettent d'utiliser des implémentations de test comme les Fake Repositories.
-
-### Réutilisabilité
-
-Les services, validators et repositories peuvent être réutilisés par plusieurs contrôleurs.
-
-### Faible couplage
-
-La Dependency Injection et les interfaces limitent les dépendances directes entre les classes.
-
-### Évolutivité
-
-Il est possible d'ajouter de nouvelles fonctionnalités sans concentrer toute la logique dans un seul fichier.
-
----
-
-# 19. Résumé des responsabilités
-
-| Élément                | Responsabilité                           |
-| ---------------------- | ---------------------------------------- |
-| `public/index.php`     | Front Controller / point d'entrée HTTP   |
-| `routes/web.php`       | Définition des routes                    |
-| `Controller/`          | Traitement des requêtes et coordination  |
-| `Model/`               | Représentation des objets métier         |
-| `DTO/`                 | Transport structuré des données          |
-| `Validation/`          | Validation des données                   |
-| `Service/`             | Logique applicative                      |
-| `Repository/`          | Accès aux données                        |
-| `Factory/`             | Création des objets                      |
-| `Exception/`           | Exceptions métier                        |
-| `templates/`           | Présentation / vues                      |
-| `config/container.php` | Configuration des dépendances            |
-| `database/`            | Migrations et initialisation des données |
-| `tests/`               | Tests unitaires et d'intégration         |
-
----
-
-# 20. Conclusion
-
-L'architecture de `ReservationSalles` repose sur une séparation claire des responsabilités autour d'une organisation MVC enrichie par plusieurs patterns et principes d'architecture :
-
-* MVC ;
-* Front Controller ;
-* Router ;
-* DTO ;
-* Validator ;
-* Repository ;
-* Service ;
-* Factory ;
-* Dependency Injection ;
-* Inversion of Control ;
-* principes SOLID.
-
-Cette organisation permet de construire une application plus maintenable, testable et évolutive, tout en limitant le couplage entre les différentes couches.
-
-L'objectif est que chaque couche ait une responsabilité clairement définie et que les dépendances entre couches soient maîtrisées.
+`Application` exécute les objets `MiddlewareInterface` avant chaque action. Ajouter un contrôle ne modifie aucun contrôleur.

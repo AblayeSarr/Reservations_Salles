@@ -12,6 +12,8 @@ use App\Repository\ReservationRepository;
 use App\Repository\ReservationRepositoryInterface;
 use App\Repository\SalleRepository;
 use App\Repository\SalleRepositoryInterface;
+use App\Repository\TentativeConnexionRepository;
+use App\Repository\TentativeConnexionRepositoryInterface;
 use App\Repository\UtilisateurRepository;
 use App\Repository\UtilisateurRepositoryInterface;
 use App\Middleware\AccesMiddleware;
@@ -43,6 +45,7 @@ return [
     SalleRepositoryInterface::class => autowire(SalleRepository::class),
     ReservationRepositoryInterface::class => autowire(ReservationRepository::class),
     UtilisateurRepositoryInterface::class => autowire(UtilisateurRepository::class),
+    TentativeConnexionRepositoryInterface::class => autowire(TentativeConnexionRepository::class),
     SalleValidator::class => autowire(SalleValidator::class),
     ReservationValidator::class => autowire(ReservationValidator::class),
     \App\Validation\InscriptionValidator::class => autowire(\App\Validation\InscriptionValidator::class),

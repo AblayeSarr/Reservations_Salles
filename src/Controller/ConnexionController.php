@@ -2,8 +2,10 @@
 
 namespace App\Controller;
 
+use App\Exception\TropDeTentativesException;
 use App\Response\ResponseStrategyInterface;
 use App\Security\Authentification;
+use App\Security\RedirectionInterne;
 use App\Service\AuthentifierUtilisateurService;
 use App\Validation\ConnexionValidator;
 
@@ -42,10 +44,19 @@ class ConnexionController
 
         $data = $result->data();
 
-        $utilisateur = $this->authentifierUtilisateurService->authentifier(
-            $data['email'],
-            $data['mot_de_passe']
-        );
+        try {
+            $utilisateur = $this->authentifierUtilisateurService->authentifier(
+                $data['email'],
+                $data['mot_de_passe']
+            );
+        } catch (TropDeTentativesException $exception) {
+            http_response_code(429);
+            header('Retry-After: ' . $exception->secondes);
+
+            $this->renderForm($data['email'], [], $exception->getMessage());
+
+            return;
+        }
 
         if ($utilisateur === null) {
             http_response_code(422);
@@ -61,7 +72,8 @@ class ConnexionController
 
         $this->authentification->connecter($utilisateur);
 
-        $destination = $_SESSION['apres_connexion'] ?? ($utilisateur->estAdministrateur() ? '/admin' : '/');
+        $accueil = $utilisateur->estAdministrateur() ? '/admin' : '/';
+        $destination = RedirectionInterne::nettoyer($_SESSION['apres_connexion'] ?? $accueil, $accueil);
         unset($_SESSION['apres_connexion']);
 
         // L'admin arrive toujours sur son espace de gestion.

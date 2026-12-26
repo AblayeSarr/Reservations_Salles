@@ -29,26 +29,12 @@ class AnnulerReservationService
             return $reservation;
         }
 
-        if ($acteur !== null && !$this->peutAnnuler($reservation, $acteur)) {
+        if ($acteur !== null && !$reservation->estGerablePar($acteur)) {
             throw new AccesRefuseException(
                 'Vous ne pouvez annuler que vos propres réservations.'
             );
         }
 
         return $this->reservationRepository->cancel($reservation);
-    }
-
-    private function peutAnnuler(Reservation $reservation, Utilisateur $acteur): bool
-    {
-        if ($acteur->estAdministrateur()) {
-            return true;
-        }
-
-        if ($reservation->utilisateur_id !== null) {
-            return (int) $reservation->utilisateur_id === (int) $acteur->id;
-        }
-
-        // Compatibilité avec les anciennes réservations sans propriétaire.
-        return mb_strtolower((string) $reservation->email) === mb_strtolower((string) $acteur->email);
     }
 }

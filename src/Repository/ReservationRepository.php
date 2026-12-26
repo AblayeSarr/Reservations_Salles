@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\DTO\PageResultat;
 use App\Model\Reservation;
+use App\Model\Salle;
 
 class ReservationRepository implements ReservationRepositoryInterface
 {
@@ -61,6 +62,18 @@ class ReservationRepository implements ReservationRepositoryInterface
         return Reservation::with('salle')->find($id);
     }
 
+    public function avecSalleVerrouillee(int $salleId, \Closure $operation): mixed
+    {
+        return (new Reservation())->getConnection()->transaction(
+            static function () use ($salleId, $operation): mixed {
+                Salle::query()->whereKey($salleId)->lockForUpdate()->first();
+
+                return $operation();
+            },
+            3
+        );
+    }
+
     public function findOverlapping(
         int $salleId,
         \DateTimeInterface $dateDebut,
@@ -71,6 +84,9 @@ class ReservationRepository implements ReservationRepositoryInterface
             ->where('statut', Reservation::STATUT_CONFIRMEE)
             ->where('date_debut', '<', $dateFin)
             ->where('date_fin', '>', $dateDebut)
+            // Lecture verrouillante : sous TiDB, une lecture simple verrait la base
+            // telle qu'au début de la transaction, avant l'attente du verrou.
+            ->lockForUpdate()
             ->first();
     }
 

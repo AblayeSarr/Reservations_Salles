@@ -204,6 +204,7 @@ CsrfMiddleware --> Csrf
 Authentification --> UtilisateurRepositoryInterface
 Authentification --> Csrf
 AuthentifierUtilisateurService --> UtilisateurRepositoryInterface
+AuthentifierUtilisateurService --> TentativeConnexionRepositoryInterface
 ConnexionController --> ConnexionValidator
 ConnexionController --> AuthentifierUtilisateurService
 ConnexionController --> Authentification

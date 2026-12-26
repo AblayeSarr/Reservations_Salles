@@ -30,6 +30,39 @@ class Reservation extends Model
         'date_fin' => 'datetime',
     ];
 
+    /** Vrai pour l'auteur de la réservation et pour les administrateurs. */
+    public function estGerablePar(?Utilisateur $utilisateur): bool
+    {
+        if ($utilisateur === null) {
+            return false;
+        }
+
+        if ($utilisateur->estAdministrateur()) {
+            return true;
+        }
+
+        if ($this->utilisateur_id !== null) {
+            return (int) $this->utilisateur_id === (int) $utilisateur->id;
+        }
+
+        // Compatibilité avec les anciennes réservations sans propriétaire.
+        return mb_strtolower((string) $this->email) === mb_strtolower((string) $utilisateur->email);
+    }
+
+    /**
+     * Efface le nom et l'email avant affichage, sauf pour qui gère la réservation.
+     * Réservé à l'affichage : l'objet ne doit pas être enregistré ensuite.
+     */
+    public function masquerCoordonneesPour(?Utilisateur $utilisateur): static
+    {
+        if (!$this->estGerablePar($utilisateur)) {
+            $this->responsable = null;
+            $this->email = null;
+        }
+
+        return $this;
+    }
+
     public function salle(): BelongsTo
     {
         return $this->belongsTo(Salle::class);

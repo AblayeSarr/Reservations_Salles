@@ -9,6 +9,7 @@ Toutes les modifications importantes du projet **ReservationSalles** sont docume
 ### Ajouté
 
 * Bonus : authentification, rôle administrateur, protection CSRF, middlewares et pagination des listes.
+* Connexion limitée à 5 échecs par adresse sur 15 minutes (table `tentatives_connexion`).
 * Table `utilisateurs` et script `database/creer_utilisateur.php`.
 * `database/migrate.php`, relançable sans erreur (remplace `config/migrate.php`, dont le chemin était incorrect).
 * `src/View/ViewRenderer` pour le rendu des templates.
@@ -33,6 +34,14 @@ Toutes les modifications importantes du projet **ReservationSalles** sont docume
 * Le test « salle inactive » vérifiait en réalité une salle inexistante.
 * Les variables d'environnement du système sont prises en compte en priorité.
 * Docker : l'application se connecte au service `db`.
+* Render : `plan: free` explicite, et création du compte administrateur possible sans Shell.
+* Le nom et l'email d'une réservation ne sont visibles que par son auteur et les administrateurs.
+* La redirection après connexion ne peut plus mener vers un autre site.
+* Une modification de salle refusée ne supprime plus la photo existante.
+* Le seed ne recrée plus les salles initiales qui ont été renommées.
+* Les photos entre 2 et 4 Mo ne sont plus refusées, et un envoi trop lourd affiche un message clair.
+* Les photos décochées sont bien retirées, y compris la couverture ou toutes les photos à la fois.
+* Deux demandes simultanées ne peuvent plus réserver le même créneau.
 
 ---
 

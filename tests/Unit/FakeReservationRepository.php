@@ -8,6 +8,9 @@ use App\Repository\ReservationRepositoryInterface;
 
 class FakeReservationRepository implements ReservationRepositoryInterface
 {
+    /** @var list<string> appels liés à la création, dans l'ordre */
+    public array $journal = [];
+
     public function findAll(): array
     {
         return [];
@@ -28,11 +31,22 @@ class FakeReservationRepository implements ReservationRepositoryInterface
         return null;
     }
 
+    public function avecSalleVerrouillee(int $salleId, \Closure $operation): mixed
+    {
+        $this->journal[] = 'verrou';
+        $resultat = $operation();
+        $this->journal[] = 'fin';
+
+        return $resultat;
+    }
+
     public function findOverlapping(
         int $salleId,
         \DateTimeInterface $dateDebut,
         \DateTimeInterface $dateFin
     ): ?Reservation {
+        $this->journal[] = 'verification';
+
         if (
             $salleId === 2
             && $dateDebut < new \DateTimeImmutable('2030-09-10 12:00:00')
@@ -49,6 +63,8 @@ class FakeReservationRepository implements ReservationRepositoryInterface
 
     public function save(Reservation $reservation): Reservation
     {
+        $this->journal[] = 'enregistrement';
+
         return $reservation;
     }
 

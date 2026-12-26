@@ -7,6 +7,7 @@ use App\Model\Salle;
 use App\Repository\ReservationRepositoryInterface;
 use App\Repository\SalleRepositoryInterface;
 use App\Response\ResponseStrategyInterface;
+use App\Security\Authentification;
 use App\Service\ImageSalleService;
 use App\Validation\SalleValidator;
 use App\Repository\SalleImageRepository;
@@ -21,7 +22,8 @@ class SalleController
         private SalleValidator $salleValidator,
         private ResponseStrategyInterface $responseStrategy,
         private ImageSalleService $imageSalleService,
-        private SalleImageRepository $salleImageRepository
+        private SalleImageRepository $salleImageRepository,
+        private Authentification $authentification
     ) {
     }
 
@@ -52,14 +54,18 @@ class SalleController
             $galerie = array_map(static fn($p) => (object) ['chemin' => $p], $resolved);
         }
 
+        $utilisateur = $this->authentification->utilisateur();
+        $reservations = $this->reservationRepository->findUpcomingBySalle($id, new \DateTimeImmutable());
+
+        foreach ($reservations as $reservation) {
+            $reservation->masquerCoordonneesPour($utilisateur);
+        }
+
         $this->render('salle/show', [
             'salle' => $salle,
             'photo' => $photo,
             'galerie' => $galerie,
-            'reservations' => $this->reservationRepository->findUpcomingBySalle(
-                $id,
-                new \DateTimeImmutable()
-            ),
+            'reservations' => $reservations,
         ]);
     }
 
@@ -147,28 +153,31 @@ class SalleController
         $upload = $this->imageSalleService->traiter(
             $_FILES['image'] ?? null,
             isset($data['image_url']) && is_string($data['image_url']) ? $data['image_url'] : null,
-            $estCreation,
-            $estCreation ? null : (is_string($salle->image) ? $salle->image : null)
+            $estCreation
         );
 
-        $galerieExistante = [];
-        if (!$estCreation) {
-            $postedKeep = $data['photos_keep'] ?? null;
-            if (is_array($postedKeep)) {
-                $galerieExistante = array_values(array_filter(array_map(
-                    static fn($v) => is_string($v) ? trim($v) : '',
-                    $postedKeep
-                ), static fn($v) => $v !== ''));
-            } else {
-                $galerieExistante = array_map(
-                    static fn($img) => (string) $img->chemin,
-                    $this->salleImageRepository->findBySalleId((int) $salle->id)
-                );
-            }
+        $couvertureActuelle = is_string($salle->image) && $salle->image !== '' ? $salle->image : null;
+        $galerieAvant = $estCreation ? [] : array_map(
+            static fn ($img): string => (string) $img->chemin,
+            $this->salleImageRepository->findBySalleId((int) $salle->id)
+        );
+        $imagesAvant = [$couvertureActuelle, ...$galerieAvant];
+
+        // Champ absent : la galerie n'était pas affichée, on garde tout. Le formulaire
+        // envoie toujours une valeur vide, même si toutes les photos sont décochées.
+        $galerieExistante = $galerieAvant;
+        if (!$estCreation && is_array($data['photos_keep'] ?? null)) {
+            $galerieExistante = array_values(array_filter(array_map(
+                static fn ($v): string => is_string($v) ? trim($v) : '',
+                $data['photos_keep']
+            ), static fn (string $v): bool => $v !== ''));
         }
+
         $fichiersGalerie = $this->imageSalleService->normaliserFichiersMultiples($_FILES['photos'] ?? null);
         $urlsGalerie = isset($data['photos_urls']) && is_string($data['photos_urls']) ? $data['photos_urls'] : '';
         $galerieResult = $this->imageSalleService->traiterGalerie($fichiersGalerie, $urlsGalerie, $galerieExistante, 7);
+
+        $imagesNouvelles = [$upload['image'], ...$galerieResult['televersees']];
 
         $errors = $result->errors();
         foreach ($upload['errors'] as $champ => $messages) {
@@ -179,6 +188,9 @@ class SalleController
         }
 
         if (!$result->isValid() || $upload['errors'] !== [] || $galerieResult['errors'] !== []) {
+            // Rien n'est enregistré : seuls les fichiers de cette requête sont retirés.
+            $this->imageSalleService->supprimerInutilisees($imagesNouvelles, $imagesAvant);
+
             http_response_code(422);
 
             $this->renderForm(
@@ -193,13 +205,12 @@ class SalleController
 
         $validatedData = $result->data();
 
-        $coverCandidate = $upload['image'] ?? (is_string($salle->image) ? $salle->image : null);
-        $imagesFinales = $galerieResult['images'];
-        if (is_string($coverCandidate) && $coverCandidate !== '') {
-            array_unshift($imagesFinales, $coverCandidate);
-        }
-        $imagesFinales = array_values(array_unique(array_filter($imagesFinales, fn($v) => is_string($v) && $v !== '')));
-        $imagesFinales = array_slice($imagesFinales, 0, 7);
+        $photos = $this->imageSalleService->composerPhotos(
+            $upload['image'],
+            $couvertureActuelle,
+            $galerieAvant,
+            $galerieResult['images']
+        );
 
         // 3 à 7 images recommandées (préférence utilisateur) ; maximum 7 appliqué.
 
@@ -209,7 +220,7 @@ class SalleController
             ->capacite($validatedData['capacite'])
             ->type($validatedData['type'])
             ->active($validatedData['active'])
-            ->image($upload['image'])
+            ->image($photos['couverture'])
             ->build();
 
         $salle->nom = $dto->getNom();
@@ -217,20 +228,14 @@ class SalleController
         $salle->capacite = $dto->getCapacite();
         $salle->type = $dto->getType();
         $salle->active = $dto->isActive();
-        if ($dto->getImage() !== null) {
-            $salle->image = $dto->getImage();
-        }
+        $salle->image = $dto->getImage();
 
         $salle = $this->salleRepository->save($salle);
 
-        $cover = is_string($salle->image) ? $salle->image : null;
-        if ($cover !== null && $cover !== '' && !in_array($cover, $imagesFinales, true)) {
-            array_unshift($imagesFinales, $cover);
-            $imagesFinales = array_values(array_unique($imagesFinales));
-            $imagesFinales = array_slice($imagesFinales, 0, 7);
-        }
+        $this->salleImageRepository->remplacerPourSalle((int) $salle->id, $photos['images']);
 
-        $this->salleImageRepository->remplacerPourSalle((int) $salle->id, $imagesFinales);
+        // Seulement une fois la base à jour, pour ne jamais perdre une photo encore utilisée.
+        $this->imageSalleService->supprimerInutilisees([...$imagesAvant, ...$imagesNouvelles], $photos['images']);
 
         $_SESSION['success'] = $messageSucces;
 

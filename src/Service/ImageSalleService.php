@@ -6,7 +6,7 @@ use App\Model\Salle;
 
 class ImageSalleService
 {
-    private const TAILLE_MAX = 4 * 1024 * 1024;
+    public const TAILLE_MAX = 4 * 1024 * 1024;
     private const DOSSIER_PUBLIC = '/assets/salles';
 
     /** @var array<string, string> */
@@ -137,7 +137,7 @@ class ImageSalleService
      * @param array<string, mixed>|null $fichier
      * @return array{image: ?string, errors: array<string, list<string>>}
      */
-    public function traiter(?array $fichier, ?string $url, bool $obligatoire, ?string $imageActuelle = null): array
+    public function traiter(?array $fichier, ?string $url, bool $obligatoire): array
     {
         $url = is_string($url) ? trim($url) : null;
         $aFichier = $fichier !== null && ($fichier['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
@@ -157,10 +157,6 @@ class ImageSalleService
                 ];
             }
 
-            if ($this->estImageTeleversee($imageActuelle) && $imageActuelle !== $url) {
-                $this->supprimer($imageActuelle);
-            }
-
             return ['image' => $url, 'errors' => []];
         }
 
@@ -175,14 +171,14 @@ class ImageSalleService
             return ['image' => null, 'errors' => []];
         }
 
-        return $this->upload($fichier, $obligatoire, $imageActuelle);
+        return $this->upload($fichier, $obligatoire);
     }
 
     /**
      * @param array<string, mixed>|null $fichier
      * @return array{image: ?string, errors: array<string, list<string>>}
      */
-    public function upload(?array $fichier, bool $obligatoire, ?string $imageActuelle = null): array
+    public function upload(?array $fichier, bool $obligatoire): array
     {
         if ($fichier === null || ($fichier['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             if ($obligatoire) {
@@ -254,7 +250,6 @@ class ImageSalleService
         }
 
         @chmod($cheminAbsolu, 0644);
-        $this->supprimer($imageActuelle);
 
         return ['image' => self::DOSSIER_PUBLIC . '/' . $nomFichier, 'errors' => []];
     }
@@ -268,6 +263,64 @@ class ImageSalleService
         $absolu = dirname(__DIR__, 2) . '/public' . $chemin;
         if (is_file($absolu)) {
             @unlink($absolu);
+        }
+    }
+
+    /**
+     * Détermine la couverture et la liste finale des photos (couverture en tête).
+     *
+     * Une couverture décochée dans la galerie est remplacée par la première photo
+     * restante. S'il n'en reste aucune, la salle retrouve son illustration par défaut.
+     *
+     * @param list<string> $galerieAvant photos enregistrées avant la modification
+     * @param list<string> $galerie photos conservées ou ajoutées
+     * @return array{couverture: ?string, images: list<string>}
+     */
+    public function composerPhotos(
+        ?string $couvertureEnvoyee,
+        ?string $couvertureActuelle,
+        array $galerieAvant,
+        array $galerie,
+        int $max = 7
+    ): array {
+        $decochee = in_array($couvertureActuelle, $galerieAvant, true)
+            && !in_array($couvertureActuelle, $galerie, true);
+        $couverture = $decochee ? null : $couvertureActuelle;
+
+        // Le formulaire renvoie l'URL actuelle préremplie : ce n'est pas un remplacement.
+        if ($couvertureEnvoyee !== null && $couvertureEnvoyee !== $couvertureActuelle) {
+            $couverture = $couvertureEnvoyee;
+        }
+
+        if ($couverture === null) {
+            foreach ($galerie as $image) {
+                if ($this->estImageTeleversee($image) || $this->estUrlImage($image)) {
+                    $couverture = $image;
+                    break;
+                }
+            }
+        }
+
+        $images = $couverture === null ? $galerie : [$couverture, ...$galerie];
+
+        return [
+            'couverture' => $couverture,
+            'images' => array_slice(array_values(array_unique($images)), 0, $max),
+        ];
+    }
+
+    /**
+     * Supprime les fichiers téléversés qui ne figurent pas parmi les images conservées.
+     *
+     * @param list<?string> $candidates
+     * @param list<?string> $conservees
+     */
+    public function supprimerInutilisees(array $candidates, array $conservees): void
+    {
+        foreach (array_unique($candidates) as $chemin) {
+            if (!in_array($chemin, $conservees, true)) {
+                $this->supprimer($chemin);
+            }
         }
     }
 
@@ -326,11 +379,12 @@ class ImageSalleService
     /**
      * @param list<array{name:string,type:string,tmp_name:string,error:int,size:int}> $fichiers
      * @param list<string> $existantes
-     * @return array{images:list<string>, errors:list<string>}
+     * @return array{images:list<string>, televersees:list<string>, errors:list<string>}
      */
     public function traiterGalerie(array $fichiers, string $urlsTexte, array $existantes = [], int $max = 7): array
     {
         $images = array_values(array_filter(array_map('trim', $existantes), fn($v) => $v !== ''));
+        $televersees = [];
         $errors = [];
 
         foreach (preg_split('/\r\n|\r|\n/', $urlsTexte) ?: [] as $ligne) {
@@ -346,7 +400,7 @@ class ImageSalleService
         }
 
         foreach ($fichiers as $fichier) {
-            $result = $this->upload($fichier, false, null);
+            $result = $this->upload($fichier, false);
             if (!empty($result['errors'])) {
                 foreach ($result['errors'] as $msgs) {
                     foreach ((array) $msgs as $msg) {
@@ -357,6 +411,7 @@ class ImageSalleService
             }
             if (is_string($result['image']) && $result['image'] !== '') {
                 $images[] = $result['image'];
+                $televersees[] = $result['image'];
             }
         }
 
@@ -366,6 +421,6 @@ class ImageSalleService
             $images = array_slice($images, 0, $max);
         }
 
-        return ['images' => $images, 'errors' => $errors];
+        return ['images' => $images, 'televersees' => $televersees, 'errors' => $errors];
     }
 }

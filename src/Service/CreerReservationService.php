@@ -60,20 +60,25 @@ class CreerReservationService
             );
         }
 
-        $reservationExistante = $this->reservationRepository->findOverlapping(
+        return $this->reservationRepository->avecSalleVerrouillee(
             $dto->getSalleId(),
-            $dto->getDateDebut(),
-            $dto->getDateFin()
+            function () use ($dto): Reservation {
+                $reservationExistante = $this->reservationRepository->findOverlapping(
+                    $dto->getSalleId(),
+                    $dto->getDateDebut(),
+                    $dto->getDateFin()
+                );
+
+                if ($reservationExistante !== null) {
+                    throw new SalleIndisponibleException(
+                        'La salle est indisponible pendant cette période.'
+                    );
+                }
+
+                return $this->reservationRepository->save(
+                    $this->reservationFactory->create($dto)
+                );
+            }
         );
-
-        if ($reservationExistante !== null) {
-            throw new SalleIndisponibleException(
-                'La salle est indisponible pendant cette période.'
-            );
-        }
-
-        $reservation = $this->reservationFactory->create($dto);
-
-        return $this->reservationRepository->save($reservation);
     }
 }

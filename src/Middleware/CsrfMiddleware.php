@@ -18,6 +18,14 @@ class CsrfMiddleware implements MiddlewareInterface
             return;
         }
 
+        // Au-delà de post_max_size, PHP vide $_POST : le jeton semblerait expiré.
+        $limite = ini_parse_quantity((string) ini_get('post_max_size'));
+        if ($_POST === [] && $limite > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $limite) {
+            throw new AccesRefuseException(
+                'Les fichiers envoyés sont trop lourds au total. Envoyez moins de photos à la fois.'
+            );
+        }
+
         if (!$this->csrf->estValide($_POST[Csrf::CHAMP] ?? null)) {
             throw new AccesRefuseException(
                 'Le formulaire a expiré ou n\'est pas valide. Rechargez la page puis réessayez.'

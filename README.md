@@ -295,7 +295,7 @@ Les données initiales comprennent notamment :
 | Salle Informatique 1 | Bâtiment D |       30 | informatique |
 | Salle de réunion     | Bâtiment E |       12 | reunion      |
 
-Le seed vérifie l'existence d'une salle avant de l'insérer afin d'éviter les doublons.
+Le seed n'ajoute ces salles que si la base n'en contient aucune : une salle renommée n'est donc pas recréée.
 
 Le script est donc reproductible.
 
@@ -330,10 +330,12 @@ public/index.php
 Lancer le serveur PHP intégré depuis la racine du projet :
 
 ```bash
-php -S localhost:8000 -t public
+PHP_INI_SCAN_DIR=:docker/php php -S localhost:8000 -t public
 ```
 
-> Si votre `.env` définit `PORT=8081` (ex. Docker/PhpMyAdmin), adaptez la commande : `php -S localhost:8081 -t public`.
+> Si votre `.env` définit `PORT=8081` (ex. Docker/PhpMyAdmin), adaptez la commande : `PHP_INI_SCAN_DIR=:docker/php php -S localhost:8081 -t public`.
+>
+> `PHP_INI_SCAN_DIR=:docker/php` charge les réglages PHP du projet, dont les photos jusqu'à 4 Mo (2 Mo par défaut dans PHP).
 
 Puis ouvrir :
 
@@ -1192,7 +1194,7 @@ php database/seed.php
 ## Lancer le serveur
 
 ```bash
-php -S localhost:8000 -t public
+PHP_INI_SCAN_DIR=:docker/php php -S localhost:8000 -t public
 ```
 
 ## Exécuter les tests

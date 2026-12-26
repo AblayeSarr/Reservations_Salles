@@ -91,6 +91,7 @@ ob_start();
                     </strong>
                 </div>
             </div>
+            <?php if ($reservation->responsable !== null): ?>
             <div class="info-item">
                 <span class="info-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
                 <div><span class="info-item__label">Responsable</span><strong class="info-item__value"><?= $escape($reservation->responsable) ?></strong></div>
@@ -99,6 +100,7 @@ ob_start();
                 <span class="info-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16v12H4z"/><path d="m22 7-9.4 6.5a1 1 0 0 1-1.2 0L2 7"/></svg></span>
                 <div><span class="info-item__label">Email</span><strong class="info-item__value"><a href="mailto:<?= $escape($reservation->email) ?>" class="link-inline"><?= $escape($reservation->email) ?></a></strong></div>
             </div>
+            <?php endif; ?>
             <div class="info-item">
                 <span class="info-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
                 <div><span class="info-item__label">Durée</span><strong class="info-item__value"><?= $heures ?>h<?= sprintf('%02d', $minutes) ?></strong></div>

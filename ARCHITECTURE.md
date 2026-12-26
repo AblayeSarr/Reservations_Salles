@@ -348,7 +348,7 @@ public function __construct(
 
 ## Authentification et rôles
 
-* `AuthentifierUtilisateurService` vérifie le mot de passe, stocké haché avec `password_hash()`.
+* `AuthentifierUtilisateurService` vérifie le mot de passe, stocké haché avec `password_hash()`. Après 5 échecs sur une même adresse, la connexion est bloquée jusqu'à 15 minutes (réponse 429).
 * `Authentification` conserve la connexion en session et change l'identifiant de session à la connexion et à la déconnexion.
 * `AccesMiddleware` applique les niveaux déclarés dans `config/acces.php`. Le compte est relu en base à chaque contrôle, et une action non déclarée est réservée aux administrateurs.
 * **Limites :** pas de blocage après plusieurs échecs de connexion ; tout responsable connecté peut annuler n'importe quelle réservation.

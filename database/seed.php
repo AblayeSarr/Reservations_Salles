@@ -45,14 +45,23 @@ $salles = [
 ];
 
 try {
-    foreach ($salles as $donnees) {
-        $salle = Salle::firstOrCreate(
-            ['nom' => $donnees['nom'], 'batiment' => $donnees['batiment']],
-            $donnees
-        );
+    // Lancé à chaque démarrage du conteneur : ne rien recréer si des salles
+    // existent déjà, elles ont pu être renommées depuis l'administration.
+    if (Salle::query()->exists()) {
+        echo 'Des salles existent déjà : aucune salle initiale ajoutée.' . PHP_EOL;
 
-        echo ($salle->wasRecentlyCreated ? 'Salle créée : ' : 'Salle déjà existante : ')
-            . $donnees['nom'] . PHP_EOL;
+        exit(0);
+    }
+
+    // Tout ou rien : un ajout partiel ne serait jamais complété ensuite.
+    Salle::query()->getConnection()->transaction(static function () use ($salles): void {
+        foreach ($salles as $donnees) {
+            Salle::create($donnees);
+        }
+    });
+
+    foreach ($salles as $donnees) {
+        echo 'Salle créée : ' . $donnees['nom'] . PHP_EOL;
     }
 } catch (\PDOException $exception) {
     fwrite(STDERR, 'Erreur de base de données : ' . $exception->getMessage() . PHP_EOL);

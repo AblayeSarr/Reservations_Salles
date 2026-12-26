@@ -178,6 +178,7 @@ ob_start();
                         </div>
                     </div>
 
+                    <?php if ($reservation->responsable !== null): ?>
                     <div class="resa-card__details">
                         <span class="resa-card__detail">
                             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -188,6 +189,7 @@ ob_start();
                             <span><?= $escape($reservation->email) ?></span>
                         </span>
                     </div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="resa-card__actions">

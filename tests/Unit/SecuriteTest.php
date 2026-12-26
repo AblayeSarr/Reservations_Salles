@@ -36,7 +36,10 @@ class SecuriteTest extends TestCase
 
     public function test_authentification_par_mot_de_passe(): void
     {
-        $service = new AuthentifierUtilisateurService(new FakeUtilisateurRepository());
+        $service = new AuthentifierUtilisateurService(
+            new FakeUtilisateurRepository(),
+            new FakeTentativeConnexionRepository()
+        );
 
         $this->assertSame(2, $service->authentifier('compte2@universite.sn', 'motdepasse')?->id);
         $this->assertNull($service->authentifier('compte2@universite.sn', 'mauvais'));
@@ -101,5 +104,19 @@ class SecuriteTest extends TestCase
         $_POST['_csrf'] = (new Csrf())->jeton();
 
         (new CsrfMiddleware(new Csrf()))->verifier('POST', [SalleController::class, 'store']);
+    }
+
+    public function test_un_envoi_trop_lourd_a_son_propre_message(): void
+    {
+        $_SERVER['CONTENT_LENGTH'] = (string) (ini_parse_quantity((string) ini_get('post_max_size')) + 1);
+
+        try {
+            $this->expectException(AccesRefuseException::class);
+            $this->expectExceptionMessage('trop lourds');
+
+            (new CsrfMiddleware(new Csrf()))->verifier('POST', [SalleController::class, 'store']);
+        } finally {
+            unset($_SERVER['CONTENT_LENGTH']);
+        }
     }
 }

@@ -167,7 +167,7 @@ ob_start();
                             <span class="upcoming-item__mon"><?= $escape($resa->date_debut->format('m/Y')) ?></span>
                         </div>
                         <div class="upcoming-item__main">
-                            <strong class="upcoming-item__title"><?= $escape($resa->responsable) ?></strong>
+                            <strong class="upcoming-item__title"><?= $escape($resa->responsable ?? 'Créneau réservé') ?></strong>
                             <span class="upcoming-item__meta">
                                 <?= $escape($resa->date_debut->format('H:i')) ?>
                                 <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-1px;"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>

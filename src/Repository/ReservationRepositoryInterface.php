@@ -18,6 +18,17 @@ interface ReservationRepositoryInterface
 
     public function findById(int $id): ?Reservation;
 
+    /**
+     * Exécute l'opération dans une transaction qui verrouille la salle : deux
+     * réservations simultanées de la même salle sont traitées l'une après l'autre.
+     * L'opération peut être relancée en cas d'interblocage.
+     *
+     * @template T
+     * @param \Closure(): T $operation
+     * @return T
+     */
+    public function avecSalleVerrouillee(int $salleId, \Closure $operation): mixed;
+
     public function findOverlapping(
         int $salleId,
         \DateTimeInterface $dateDebut,

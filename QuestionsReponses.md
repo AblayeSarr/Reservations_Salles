@@ -106,8 +106,8 @@ Un seed reproductible permet donc de retrouver un état initial cohérent de la 
 
 ### 3. Comment éviter les doublons ?
 
-Avant de créer une salle, le script vérifie si une salle ayant déjà le même **nom et le même bâtiment** existe.
-Si elle existe, le script ne la crée pas. Sinon, il l'ajoute à la base de données.
+Avant d'ajouter les salles initiales, le script vérifie si la table `salles` contient déjà **au moins une salle**.
+Si c'est le cas, il n'ajoute rien : une salle renommée depuis l'administration n'est donc pas recréée. Sinon, il ajoute toutes les salles initiales dans une même transaction.
 Cette vérification permet d'exécuter plusieurs fois `database/seed.php` sans créer de doublons.
 
 

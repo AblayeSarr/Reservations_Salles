@@ -19,7 +19,7 @@ until php database/migrate.php; do
     sleep 3
 done
 
-# Idempotent : ne crée que les salles absentes.
+# Ne crée les salles initiales que si la base n'en contient aucune.
 php database/seed.php
 
 echo "Démarrage de l'application sur 0.0.0.0:${PORT}"

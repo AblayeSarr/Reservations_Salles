@@ -6,6 +6,8 @@ services:
   - type: web
     name: reservation-salles
     runtime: docker
+    # Sans cette ligne, Render crée le service sur une offre payante.
+    plan: free
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health

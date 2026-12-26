@@ -115,7 +115,9 @@ ob_start();
             <?php foreach ($errors['photos'] ?? [] as $err): ?><span class="field-error"><?= $escape($err) ?></span><?php endforeach; ?>
 
             <?php if (!empty($galerie)): ?>
+                <?php $conservees = is_array($data['photos_keep'] ?? null) ? $data['photos_keep'] : null; ?>
                 <div class="gallery-admin">
+                    <input type="hidden" name="photos_keep[]" value="">
                     <p class="gallery-admin__title">Photos actuelles (décochez pour retirer)</p>
                     <div class="gallery-admin__grid">
                         <?php foreach ($galerie as $img): ?>
@@ -124,7 +126,7 @@ ob_start();
                                 <label class="gallery-admin__item gallery-admin__item--selectable">
                                     <img src="<?= $escape($src) ?>" alt="Photo de la salle" loading="lazy">
                                     <span class="gallery-admin__keep">
-                                        <input type="checkbox" name="photos_keep[]" value="<?= $escape($src) ?>" checked>
+                                        <input type="checkbox" name="photos_keep[]" value="<?= $escape($src) ?>"<?= $conservees === null || in_array($src, $conservees, true) ? ' checked' : '' ?>>
                                         <span>Conserver</span>
                                     </span>
                                 </label>

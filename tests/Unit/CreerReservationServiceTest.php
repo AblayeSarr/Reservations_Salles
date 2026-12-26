@@ -234,4 +234,28 @@ class CreerReservationServiceTest extends TestCase
 
         $this->assertSame('confirmée', $service->creer($dto)->statut);
     }
+
+    public function test_la_verification_et_l_enregistrement_se_font_sous_verrou(): void
+    {
+        $repository = new FakeReservationRepository();
+        $service = new CreerReservationService(
+            new FakeSalleRepository(),
+            $repository,
+            new FakeReservationFactory()
+        );
+
+        $service->creer(new CreerReservationDTO(
+            2,
+            'Ablaye Sarr',
+            'ablaye@example.com',
+            'Cours de PHP',
+            new \DateTimeImmutable('2030-09-10 14:00:00'),
+            new \DateTimeImmutable('2030-09-10 16:00:00')
+        ));
+
+        $this->assertSame(
+            ['verrou', 'verification', 'enregistrement', 'fin'],
+            $repository->journal
+        );
+    }
 }

@@ -17,6 +17,7 @@ $migrationsAdditionnelles = [
     '004_add_role_user_fields.php',
     '005_add_image_to_salles.php',
     '006_create_salle_images_table.php',
+    '007_create_tentatives_connexion_table.php',
 ];
 
 try {

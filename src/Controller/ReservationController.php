@@ -42,14 +42,20 @@ class ReservationController
         $utilisateurId = ($utilisateur !== null && !$utilisateur->estAdministrateur()) ? (int) $utilisateur->id : null;
         $email = ($utilisateur !== null && !$utilisateur->estAdministrateur()) ? (string) $utilisateur->email : null;
 
+        $pagination = $this->reservationRepository->paginate(
+            $page,
+            self::PAR_PAGE,
+            $salleFilter?->id,
+            $utilisateurId,
+            $email
+        );
+
+        foreach ($pagination->elements as $reservation) {
+            $reservation->masquerCoordonneesPour($utilisateur);
+        }
+
         $this->render('reservation/index', [
-            'pagination' => $this->reservationRepository->paginate(
-                $page,
-                self::PAR_PAGE,
-                $salleFilter?->id,
-                $utilisateurId,
-                $email
-            ),
+            'pagination' => $pagination,
             'salles' => $this->salleRepository->findAll(),
             'salleFilter' => $salleFilter,
             'mesReservations' => $utilisateurId !== null,
@@ -125,7 +131,9 @@ class ReservationController
         }
 
         $this->render('reservation/show', [
-            'reservation' => $reservation,
+            'reservation' => $reservation->masquerCoordonneesPour(
+                $this->authentification->utilisateur()
+            ),
         ]);
     }
 

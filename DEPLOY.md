@@ -54,19 +54,27 @@ Vérifier : https://github.com/AblayeSarr/Reservations_Salles contient `Dockerfi
 | `DB_USERNAME` | `xxxxxxxx.root` |
 | `DB_PASSWORD` | Mot de passe généré |
 
-4. **Deploy Web Service** → au démarrage, `docker/entrypoint.sh` applique les migrations `001`→`006` et le seed de salles.
+4. **Deploy Web Service** → au démarrage, `docker/entrypoint.sh` applique les migrations `001`→`007` et le seed de salles.
 5. Vérifier : https://reservation-salles.onrender.com/health → `{"status":"ok"}`.
 
 > Sans disque persistant sur le plan gratuit, les photos **téléversées** disparaissent au redémarrage : utiliser des **URLs d’images** dans la galerie admin (3 à 7 images), ou ajouter un Disk payant monté sur `/var/www/html/public/assets/salles`.
 
 ### 4. Créer le compte administrateur
 
-Dashboard Render → service `reservation-salles` → onglet **Shell** :
+L’onglet **Shell** de Render n’existe pas sur le plan gratuit : lancer le script depuis son
+propre ordinateur, dans le dossier du projet, en le connectant à la base TiDB. À faire après le
+premier déploiement, qui crée les tables.
 
 ```bash
+read -rsp "Mot de passe TiDB : " DB_PASSWORD && export DB_PASSWORD
+DB_DRIVER=mysql DB_HOST=<hôte TiDB> DB_PORT=4000 \
+DB_DATABASE=reservation_salles DB_USERNAME=<xxxxxxxx.root> \
+DB_SSL_CA=/etc/ssl/certs/ca-certificates.crt \
 php database/creer_utilisateur.php "Ablaye Sarr" sarrablaye295@gmail.com administrateur
+unset DB_PASSWORD
 ```
 
+Le premier mot de passe demandé est celui de TiDB, le second celui du nouveau compte.
 Saisir un mot de passe (8 caractères min.). Puis se connecter sur `/connexion`.
 
 ### 5. Lien de déploiement

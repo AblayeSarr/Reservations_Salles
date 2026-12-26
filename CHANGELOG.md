@@ -41,6 +41,7 @@ Toutes les modifications importantes du projet **ReservationSalles** sont docume
 * Le seed ne recrée plus les salles initiales qui ont été renommées.
 * Les photos entre 2 et 4 Mo ne sont plus refusées, et un envoi trop lourd affiche un message clair.
 * Les photos décochées sont bien retirées, y compris la couverture ou toutes les photos à la fois.
+* Alertes de sécurité corrigées dans `nesbot/carbon` (3.17.0) et `vlucas/phpdotenv` (5.8.1).
 * Deux demandes simultanées ne peuvent plus réserver le même créneau.
 
 ---

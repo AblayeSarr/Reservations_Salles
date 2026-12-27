@@ -292,7 +292,7 @@ Les données initiales comprennent notamment :
 | Amphithéâtre A       | Bâtiment A |      250 | amphitheatre |
 | Salle B12            | Bâtiment B |       40 | cours        |
 | Laboratoire Chimie   | Bâtiment C |       24 | laboratoire  |
-| Salle Informatique 1 | Bâtiment D |       30 | informatique |
+| Salle Informatique   | Bâtiment D |       30 | informatique |
 | Salle de réunion     | Bâtiment E |       12 | reunion      |
 
 Le seed n'ajoute ces salles que si la base n'en contient aucune : une salle renommée n'est donc pas recréée.

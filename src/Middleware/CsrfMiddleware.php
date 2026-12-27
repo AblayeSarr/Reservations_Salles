@@ -3,6 +3,7 @@
 namespace App\Middleware;
 
 use App\Exception\AccesRefuseException;
+use App\Exception\FormulaireExpireException;
 use App\Security\Csrf;
 
 class CsrfMiddleware implements MiddlewareInterface
@@ -27,8 +28,8 @@ class CsrfMiddleware implements MiddlewareInterface
         }
 
         if (!$this->csrf->estValide($_POST[Csrf::CHAMP] ?? null)) {
-            throw new AccesRefuseException(
-                'Le formulaire a expiré ou n\'est pas valide. Rechargez la page puis réessayez.'
+            throw new FormulaireExpireException(
+                'Le formulaire avait expiré. Il vient d\'être renouvelé : réessayez.'
             );
         }
     }

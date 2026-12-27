@@ -4,9 +4,11 @@ namespace App;
 
 use App\Exception\AccesRefuseException;
 use App\Exception\AuthentificationRequiseException;
+use App\Exception\FormulaireExpireException;
 use App\Exception\ReservationIntrouvableException;
 use App\Middleware\MiddlewareInterface;
 use App\Response\ResponseStrategyInterface;
+use App\Security\RedirectionInterne;
 use FastRoute\Dispatcher;
 use Illuminate\Database\Capsule\Manager as Capsule;
 
@@ -84,6 +86,11 @@ class Application
             $_SESSION['error'] = $exception->getMessage();
 
             header('Location: /connexion');
+        } catch (FormulaireExpireException $exception) {
+            // Rien n'a été exécuté : on rouvre le formulaire avec un nouveau jeton.
+            $_SESSION['error'] = $exception->getMessage();
+
+            header('Location: ' . $this->pageDuFormulaire(), true, 303);
         } catch (AccesRefuseException $exception) {
             $this->renderError(403, ['message' => $exception->getMessage()]);
         } catch (ReservationIntrouvableException $exception) {
@@ -97,6 +104,21 @@ class Application
                     : 'Une erreur interne est survenue. Veuillez réessayer plus tard.',
             ]);
         }
+    }
+
+    /** Page d'où vient le formulaire, à condition qu'elle existe sur ce site. */
+    private function pageDuFormulaire(): string
+    {
+        foreach ([$_SERVER['HTTP_REFERER'] ?? '', $_SERVER['REQUEST_URI']] as $url) {
+            $page = RedirectionInterne::nettoyer((string) $url, '');
+            $chemin = rawurldecode((string) parse_url($page, PHP_URL_PATH));
+
+            if ($page !== '' && $this->dispatcher->dispatch('GET', $chemin)[0] === Dispatcher::FOUND) {
+                return $page;
+            }
+        }
+
+        return '/';
     }
 
     private function renderError(int $status, array $data): void

@@ -43,6 +43,7 @@ Toutes les modifications importantes du projet **ReservationSalles** sont docume
 * Les photos décochées sont bien retirées, y compris la couverture ou toutes les photos à la fois.
 * Alertes de sécurité corrigées dans `nesbot/carbon` (3.17.0) et `vlucas/phpdotenv` (5.8.1).
 * Docker : Apache remplace le serveur de test de PHP, qui se bloquait dès que plusieurs pages étaient demandées à la fois.
+* Un formulaire expiré est rouvert avec un message au lieu d'une page 403, et un double clic ne l'envoie plus deux fois.
 * Deux demandes simultanées ne peuvent plus réserver le même créneau.
 
 ---

@@ -250,6 +250,22 @@ document.addEventListener('click', function (e) {
   btn.setAttribute('aria-label', show ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
   btn.setAttribute('aria-pressed', show ? 'true' : 'false');
 });
+
+// Un double clic enverrait le formulaire deux fois, le second avec un jeton périmé.
+document.addEventListener('submit', function (e) {
+  const form = e.target;
+  if (e.defaultPrevented || form.method !== 'post') return;
+  if (form.dataset.envoye) { e.preventDefault(); return; }
+  form.dataset.envoye = '1';
+  form.setAttribute('aria-busy', 'true');
+});
+// Retour arrière du navigateur : le formulaire doit pouvoir resservir.
+window.addEventListener('pageshow', function () {
+  document.querySelectorAll('form[data-envoye]').forEach(function (form) {
+    delete form.dataset.envoye;
+    form.removeAttribute('aria-busy');
+  });
+});
 </script>
 </body>
 </html>

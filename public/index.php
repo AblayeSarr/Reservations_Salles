@@ -26,7 +26,7 @@ $builder->addDefinitions(
     require dirname(__DIR__) . '/config/container.php'
 );
 
-// Avec le serveur PHP intégré (Docker/PaaS), le front controller agit aussi de
+// Avec le serveur PHP intégré (développement local), le front controller agit aussi de
 // routeur : laisser le serveur servir directement les fichiers statiques existants.
 $cheminRequis = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if (is_string($cheminRequis) && $cheminRequis !== '/' && $_SERVER['REQUEST_METHOD'] === 'GET') {

@@ -1,11 +1,13 @@
 #!/bin/sh
 set -eu
 
-PORT="${PORT:-8000}"
+export PORT="${PORT:-8000}"
 
 # Les photos téléversées sont stockées dans ce dossier : le montage d'un volume
 # persistant est recommandé en PaaS (voir DEPLOY.md).
 mkdir -p /var/www/html/public/assets/salles
+# Apache écrit avec l'utilisateur www-data, y compris dans un volume monté.
+chown www-data:www-data /var/www/html/public/assets/salles
 
 # La base managée peut mettre quelques secondes à accepter les connexions.
 tentatives=0
@@ -23,4 +25,4 @@ done
 php database/seed.php
 
 echo "Démarrage de l'application sur 0.0.0.0:${PORT}"
-exec php -S "0.0.0.0:${PORT}" -t public public/index.php
+exec apache2-foreground

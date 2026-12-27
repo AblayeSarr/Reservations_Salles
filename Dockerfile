@@ -1,8 +1,9 @@
-FROM php:8.3-cli
+FROM php:8.3-apache
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends unzip curl ca-certificates \
     && docker-php-ext-install pdo_mysql \
+    && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
@@ -17,6 +18,9 @@ RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoload
 COPY . .
 
 COPY docker/php/reservation-salles.ini /usr/local/etc/php/conf.d/
+
+COPY docker/apache.conf /etc/apache2/ports.conf
+RUN a2dissite 000-default
 
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh

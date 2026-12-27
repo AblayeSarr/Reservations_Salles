@@ -4,12 +4,10 @@
 # DB_PASSWORD dans le dashboard Render (voir DEPLOY.md).
 services:
   - type: web
-    name: reservations-salles-campus
+    name: reservation-salles
     runtime: docker
     # Sans cette ligne, Render crée le service sur une offre payante.
     plan: free
-    # Près de la base TiDB (eu-central-1). Non modifiable après la création.
-    region: frankfurt
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health

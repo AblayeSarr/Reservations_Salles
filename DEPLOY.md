@@ -44,7 +44,7 @@ Vérifier : https://github.com/AblayeSarr/Reservations_Salles contient `Dockerfi
 ### 3. Déployer sur Render
 
 1. Ouvrir : **https://render.com/deploy?repo=https://github.com/AblayeSarr/Reservations_Salles.git**
-2. Se connecter avec GitHub ; laisser le nom `reservations-salles-campus`, branche `main`, blueprint `render.yaml`.
+2. Se connecter avec GitHub ; laisser le nom `reservation-salles`, branche `main`, blueprint `render.yaml`.
 3. Renseigner les **4 secrets** (`sync: false`) :
 
 | Clé | Valeur TiDB |
@@ -55,7 +55,7 @@ Vérifier : https://github.com/AblayeSarr/Reservations_Salles contient `Dockerfi
 | `DB_PASSWORD` | Mot de passe généré |
 
 4. **Deploy Web Service** → au démarrage, `docker/entrypoint.sh` applique les migrations `001`→`007` et le seed de salles.
-5. Vérifier : https://reservations-salles-campus.onrender.com/health → `{"status":"ok"}`.
+5. Vérifier : https://reservation-salles-m7ay.onrender.com/health → `{"status":"ok"}`.
 
 > Sans disque persistant sur le plan gratuit, les photos **téléversées** disparaissent au redémarrage : utiliser des **URLs d’images** dans la galerie admin (3 à 7 images), ou ajouter un Disk payant monté sur `/var/www/html/public/assets/salles`.
 
@@ -82,7 +82,7 @@ Saisir un mot de passe (8 caractères min.). Puis se connecter sur `/connexion`.
 > `reservation-salles.onrender.com` appartient à un autre projet : ne pas s’y connecter.
 > Si Render ajoute un suffixe au nom, utiliser l’adresse affichée dans le dashboard.
 
-**`https://reservations-salles-campus.onrender.com`** (`/health`, `/catalogue`, `/admin`).
+**`https://reservation-salles-m7ay.onrender.com`** (`/health`, `/catalogue`, `/admin`).
 
 ---
 
@@ -96,7 +96,7 @@ Saisir un mot de passe (8 caractères min.). Puis se connecter sur `/connexion`.
 ## Référence technique
 
 L’application est une image Docker PHP 8.3 autonome : point d’entrée `public/index.php`,
-serveur HTTP sur `$PORT` (8000 par défaut), vérification de santé `GET /health`,
+serveur Apache sur `$PORT` (8000 par défaut), vérification de santé `GET /health`,
 migrations et seed **idempotents** exécutés automatiquement au démarrage par
 `docker/entrypoint.sh`.
 

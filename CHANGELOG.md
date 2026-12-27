@@ -9,6 +9,7 @@ Toutes les modifications importantes du projet **ReservationSalles** sont docume
 ### Ajouté
 
 * Bonus : authentification, rôle administrateur, protection CSRF, middlewares et pagination des listes.
+* Réservations possibles de 8 h à 20 h, pour 30 minutes au minimum.
 * Connexion limitée à 5 échecs par adresse sur 15 minutes (table `tentatives_connexion`).
 * Table `utilisateurs` et script `database/creer_utilisateur.php`.
 * `database/migrate.php`, relançable sans erreur (remplace `config/migrate.php`, dont le chemin était incorrect).

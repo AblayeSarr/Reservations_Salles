@@ -53,7 +53,7 @@ reservations(id, #salle_id, responsable, email, motif, date_debut, date_fin, sta
 | --- | --- |
 | Champs obligatoires, longueurs, email, format des dates | `ReservationValidator` |
 | Salle existante et active | `CreerReservationService` |
-| Début avant fin, quatre heures maximum, début dans le futur | `CreerReservationService` |
+| Début avant fin, de 30 minutes à quatre heures, entre 8 h et 20 h, début dans le futur | `CreerReservationService` |
 | Absence de chevauchement | Décision dans `CreerReservationService`, recherche dans `ReservationRepository` |
 
 # Analyse des notions
@@ -276,7 +276,7 @@ $controller->$method(...array_map('intval', array_values($vars)));
 Extrait de `src/Service/CreerReservationService.php` :
 
 ```php
-private const DUREE_MAX_HEURES = 4;
+public const DUREE_MAX_HEURES = 4;
 ```
 
 ## 15. SOLID — O : ouvert/fermé

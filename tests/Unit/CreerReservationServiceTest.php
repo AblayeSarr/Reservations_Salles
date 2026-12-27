@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\DTO\CreerReservationDTO;
 use App\Model\Reservation;
 use App\Service\CreerReservationService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CreerReservationServiceTest extends TestCase
@@ -257,5 +258,47 @@ class CreerReservationServiceTest extends TestCase
             ['verrou', 'verification', 'enregistrement', 'fin'],
             $repository->journal
         );
+    }
+
+    /** @return array<string, array{string, string, ?string}> */
+    public static function creneaux(): array
+    {
+        $horaires = 'Les salles sont ouvertes de 8 h à 20 h.';
+        $duree = 'Une réservation doit durer au moins 30 minutes.';
+
+        return [
+            'dès l\'ouverture' => ['2030-09-11 08:00', '2030-09-11 09:00', null],
+            'jusqu\'à la fermeture' => ['2030-09-11 16:00', '2030-09-11 20:00', null],
+            '30 minutes exactement' => ['2030-09-11 14:00', '2030-09-11 14:30', null],
+            'avant l\'ouverture' => ['2030-09-11 07:59', '2030-09-11 09:00', $horaires],
+            'après la fermeture' => ['2030-09-11 19:00', '2030-09-11 20:01', $horaires],
+            'en pleine nuit' => ['2030-09-11 01:35', '2030-09-11 02:35', $horaires],
+            'passe minuit' => ['2030-09-11 22:00', '2030-09-12 01:00', $horaires],
+            'une minute' => ['2030-09-11 14:00', '2030-09-11 14:01', $duree],
+            '29 minutes' => ['2030-09-11 14:00', '2030-09-11 14:29', $duree],
+        ];
+    }
+
+    #[DataProvider('creneaux')]
+    public function test_horaires_et_duree_minimale(string $debut, string $fin, ?string $erreur): void
+    {
+        $repository = new FakeReservationRepository();
+        $service = new CreerReservationService(new FakeSalleRepository(), $repository, new FakeReservationFactory());
+
+        if ($erreur !== null) {
+            $this->expectException(\InvalidArgumentException::class);
+            $this->expectExceptionMessage($erreur);
+        }
+
+        $service->creer(new CreerReservationDTO(
+            2,
+            'Ablaye Sarr',
+            'ablaye@example.com',
+            'Cours de PHP',
+            new \DateTimeImmutable($debut),
+            new \DateTimeImmutable($fin)
+        ));
+
+        $this->assertContains('enregistrement', $repository->journal);
     }
 }

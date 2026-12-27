@@ -11,7 +11,12 @@ use App\Repository\SalleRepositoryInterface;
 
 class CreerReservationService
 {
-    private const DUREE_MAX_HEURES = 4;
+    public const DUREE_MAX_HEURES = 4;
+    public const DUREE_MIN_MINUTES = 30;
+
+    /** Heures d'ouverture des salles, tous les jours. */
+    public const HEURE_OUVERTURE = 8;
+    public const HEURE_FERMETURE = 20;
 
     public function __construct(
         private SalleRepositoryInterface $salleRepository,
@@ -42,6 +47,16 @@ class CreerReservationService
             );
         }
 
+        $finMinimale = $dto->getDateDebut()->modify(
+            '+' . self::DUREE_MIN_MINUTES . ' minutes'
+        );
+
+        if ($dto->getDateFin() < $finMinimale) {
+            throw new \InvalidArgumentException(
+                'Une réservation doit durer au moins ' . self::DUREE_MIN_MINUTES . ' minutes.'
+            );
+        }
+
         $finMaximale = $dto->getDateDebut()->modify(
             '+' . self::DUREE_MAX_HEURES . ' hours'
         );
@@ -50,6 +65,18 @@ class CreerReservationService
             throw new \InvalidArgumentException(
                 'Une réservation ne peut pas dépasser quatre heures.'
             );
+        }
+
+        // Bornes prises le jour du début : un créneau qui passe minuit est refusé.
+        $ouverture = $dto->getDateDebut()->setTime(self::HEURE_OUVERTURE, 0);
+        $fermeture = $dto->getDateDebut()->setTime(self::HEURE_FERMETURE, 0);
+
+        if ($dto->getDateDebut() < $ouverture || $dto->getDateFin() > $fermeture) {
+            throw new \InvalidArgumentException(sprintf(
+                'Les salles sont ouvertes de %d h à %d h. Choisissez un créneau dans ces horaires.',
+                self::HEURE_OUVERTURE,
+                self::HEURE_FERMETURE
+            ));
         }
 
         $maintenant = new \DateTimeImmutable();

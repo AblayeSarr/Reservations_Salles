@@ -602,7 +602,7 @@ Les règles principales sont :
 4. l'adresse email doit être valide ;
 5. le motif doit contenir entre 5 et 255 caractères ;
 6. la date de début doit être avant la date de fin ;
-7. la réservation ne doit pas dépasser 4 heures ;
+7. la réservation doit durer entre 30 minutes et 4 heures, et tenir entre 8 h et 20 h le même jour ;
 8. la réservation doit commencer dans le futur ;
 9. aucune réservation confirmée ne doit chevaucher le créneau demandé.
 

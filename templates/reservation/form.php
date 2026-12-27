@@ -1,5 +1,7 @@
 <?php
 
+use App\Service\CreerReservationService;
+
 $title = 'Nouvelle réservation';
 $currentPage = 'reservations';
 
@@ -109,7 +111,7 @@ ob_start();
 
         <div class="alert alert--warning" style="margin-top: 0.5rem;">
             <span class="alert__dot"></span>
-            <div><strong>Rappel :</strong> la durée maximale d'une réservation est de <strong>4 heures</strong>. La salle doit être disponible sur le créneau demandé.</div>
+            <div><strong>Rappel :</strong> les salles sont ouvertes de <strong><?= CreerReservationService::HEURE_OUVERTURE ?> h à <?= CreerReservationService::HEURE_FERMETURE ?> h</strong>. Une réservation dure de <strong><?= CreerReservationService::DUREE_MIN_MINUTES ?> minutes à <?= CreerReservationService::DUREE_MAX_HEURES ?> heures</strong>. La salle doit être disponible sur le créneau demandé.</div>
         </div>
 
         <div class="form__actions">
